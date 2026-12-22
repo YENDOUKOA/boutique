@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { fcfa } from '../lib/format'
 import { getPublicImageUrl, type ProductVariant, type ProductWithVariants } from '../lib/shop'
 
@@ -10,13 +10,27 @@ interface Props {
 }
 
 export function ProductCard({ product, onAdd }: Props) {
-  const variants = product.product_variants
+  // Évite d'afficher des boutons en double si deux variantes ont le même libellé et prix.
+  const variants = useMemo(() => {
+    const byKey = new Map<string, ProductVariant>()
+    for (const v of product.product_variants) {
+      const price = Number(v.price_override ?? product.base_price)
+      const key = `${labelOf(v).trim().toLowerCase()}|${price}`
+      const existing = byKey.get(key)
+      if (!existing || v.stock_quantity > existing.stock_quantity) {
+        byKey.set(key, v)
+      }
+    }
+    return [...byKey.values()]
+  }, [product.product_variants, product.base_price])
+
   const firstAvailable = variants.find((v) => v.stock_quantity > 0)
   const [variantId, setVariantId] = useState(firstAvailable?.id ?? variants[0]?.id)
-  const variant = variants.find((v) => v.id === variantId)
+  const variant = variants.find((v) => v.id === variantId) ?? firstAvailable ?? variants[0]
   const price = variant?.price_override ?? product.base_price
   const img = [...(product.product_images ?? [])].sort((a, b) => a.position - b.position)[0]
   const soldOut = !firstAvailable
+  const stock = variant?.stock_quantity ?? 0
 
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-line/90 bg-white/95 shadow-xs transition hover:-translate-y-0.5 hover:border-leaf/35 hover:shadow-md">
@@ -37,7 +51,7 @@ export function ProductCard({ product, onAdd }: Props) {
             <div className="flex flex-wrap gap-2">
               {variants.map((v) => {
                 const out = v.stock_quantity <= 0
-                const selected = v.id === variantId
+                const selected = v.id === variant?.id
                 return (
                   <button
                     key={v.id}
@@ -58,12 +72,30 @@ export function ProductCard({ product, onAdd }: Props) {
         )}
 
         <div className="mt-auto pt-4">
-          {variant && variant.stock_quantity > 0 && variant.stock_quantity <= 3 && (
-            <p className="mb-2 text-sm font-medium text-alert">Plus que {variant.stock_quantity} en stock</p>
+          {variant && (
+            <p
+              className={`mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                stock <= 0
+                  ? 'bg-alert/10 text-alert'
+                  : stock <= 3
+                    ? 'bg-alert/10 text-alert'
+                    : 'bg-leaf-soft text-leaf'
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${stock <= 3 ? 'bg-alert' : 'bg-leaf'}`}
+                aria-hidden="true"
+              />
+              {stock <= 0
+                ? 'Rupture de stock'
+                : stock <= 3
+                  ? `Plus que ${stock} en stock`
+                  : `${stock} en stock`}
+            </p>
           )}
           <button
             type="button"
-            disabled={soldOut || !variant || variant.stock_quantity <= 0}
+            disabled={soldOut || !variant || stock <= 0}
             onClick={() => variant && onAdd(product, variant)}
             className="w-full rounded-lg bg-leaf py-2.5 text-sm font-semibold text-white hover:bg-leaf/90 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
           >

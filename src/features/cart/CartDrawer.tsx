@@ -251,7 +251,7 @@ export function CartDrawer({ localities, onClose, onRequireAuth }: Props) {
               )}
 
               <a
-                href="#/compte"
+                href="#/commandes"
                 onClick={onClose}
                 className="flex w-full items-center justify-center rounded-xl border border-line bg-white py-2.5 text-sm font-medium text-ink transition hover:border-leaf"
               >

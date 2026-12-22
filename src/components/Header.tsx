@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LogOut, Shield, ShoppingBag, User } from 'lucide-react'
+import { LogOut, Package, Shield, ShoppingBag, User } from 'lucide-react'
 import { initialsOf, useAuth } from '../features/auth/AuthContext'
 import type { AuthMode } from '../features/auth/AuthModal'
 import { useIsAdmin } from '../admin/useIsAdmin'
@@ -43,6 +43,17 @@ export function Header({ cartCount, onOpenCart, onOpenAuth }: Props) {
 
         <div className="flex items-center gap-2">
           {user && (
+            <a
+              href="#/commandes"
+              aria-label="Mes commandes"
+              title="Mes commandes"
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/90 px-3 py-2 text-xs font-semibold text-ink transition hover:border-leaf hover:text-leaf sm:text-sm"
+            >
+              <Package className="h-4 w-4 text-leaf" />
+              <span className="hidden sm:inline">Mes commandes</span>
+            </a>
+          )}
+          {user && (
             <button
               type="button"
               onClick={onOpenCart}
@@ -80,6 +91,9 @@ export function Header({ cartCount, onOpenCart, onOpenAuth }: Props) {
                         : user.email}
                     </p>
                   </div>
+                  <a href="#/commandes" role="menuitem" onClick={() => setMenuOpen(false)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-line/60">
+                    <Package className="h-4 w-4 text-muted" /> Mes commandes
+                  </a>
                   <a href="#/compte" role="menuitem" onClick={() => setMenuOpen(false)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-line/60">
                     <User className="h-4 w-4 text-muted" /> Mon compte
                   </a>

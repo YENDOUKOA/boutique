@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Check, MessageCircle, RefreshCw, X } from 'lucide-react'
+import { Check, MessageCircle, Package, RefreshCw, Truck, X } from 'lucide-react'
 import { useAuth } from '../features/auth/AuthContext'
-import { listAllOrders, reviewOrderPayment, type ShopOrder } from '../lib/orders'
+import {
+  confirmOrderPayment,
+  DELIVERY_STEPS,
+  listAllOrders,
+  rejectOrderPayment,
+  updateDeliveryStatus,
+  type DeliveryStatus,
+  type ShopOrder,
+} from '../lib/orders'
 import { fcfa } from '../lib/format'
 import { btnGhost, errorBox, input, panel } from './ui'
 
@@ -21,6 +29,7 @@ export function OrdersPage() {
   const [orders, setOrders] = useState<ShopOrder[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -55,24 +64,61 @@ export function OrdersPage() {
     })
   }, [orders, filter])
 
-  async function decide(order: ShopOrder, status: 'confirmed' | 'rejected') {
+  async function handleConfirm(order: ShopOrder) {
+    if (!window.confirm(
+      `Confirmer le paiement de la commande ${order.reference} (${fcfa(order.total_amount)}) ?\nLe stock des articles sera automatiquement déduit.`,
+    )) return
+    setBusyId(order.id)
+    setError(null)
+    setNotice(null)
+    try {
+      const updated = await confirmOrderPayment({
+        orderId: order.id,
+        adminNote: notes[order.id] ?? order.admin_note ?? undefined,
+      })
+      setOrders((cur) => cur.map((o) => (o.id === updated.id ? updated : o)))
+      setNotice(`Paiement confirmé pour ${order.reference} : stock déduit et livraison passée en « Préparation ».`)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Impossible de confirmer ce paiement.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function handleReject(order: ShopOrder) {
     if (!user) return
-    const label = status === 'confirmed' ? 'confirmer la réception du paiement' : 'rejeter ce paiement'
-    if (!window.confirm(`Voulez-vous ${label} pour la commande ${order.reference} (${fcfa(order.total_amount)}) ?`)) {
+    if (!window.confirm(`Rejeter le paiement pour la commande ${order.reference} (${fcfa(order.total_amount)}) ?`)) {
       return
     }
     setBusyId(order.id)
     setError(null)
+    setNotice(null)
     try {
-      const updated = await reviewOrderPayment({
+      const updated = await rejectOrderPayment({
         orderId: order.id,
-        status,
         adminId: user.id,
         adminNote: notes[order.id] ?? order.admin_note ?? undefined,
       })
       setOrders((cur) => cur.map((o) => (o.id === updated.id ? updated : o)))
+      setNotice(`Paiement rejeté pour ${order.reference}.`)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Mise à jour impossible.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function handleDelivery(order: ShopOrder, status: Exclude<DeliveryStatus, 'none'>) {
+    setBusyId(order.id)
+    setError(null)
+    setNotice(null)
+    try {
+      const updated = await updateDeliveryStatus({ orderId: order.id, deliveryStatus: status })
+      setOrders((cur) => cur.map((o) => (o.id === updated.id ? updated : o)))
+      const stepLabel = DELIVERY_STEPS.find((s) => s.id === status)?.label ?? status
+      setNotice(`Commande ${order.reference} : « ${stepLabel} ».`)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Impossible de changer le statut de livraison.')
     } finally {
       setBusyId(null)
     }
@@ -93,7 +139,7 @@ export function OrdersPage() {
         <div>
           <h1 className="font-display text-2xl font-bold">Paiements & Commandes</h1>
           <p className="text-sm text-muted">
-            Vérifiez le montant reçu dans votre application Wave Business avant de confirmer un paiement.
+            Vérifiez le montant reçu dans Wave Business avant de confirmer : le stock est alors déduit automatiquement.
           </p>
         </div>
         <button type="button" onClick={load} className={`${btnGhost} inline-flex items-center gap-2`}>
@@ -145,6 +191,11 @@ export function OrdersPage() {
         ))}
       </div>
 
+      {notice && (
+        <p role="status" className="mb-4 rounded-xl border border-leaf/25 bg-leaf-soft px-3.5 py-2.5 text-sm font-medium text-leaf">
+          {notice}
+        </p>
+      )}
       {error && <p role="alert" className={`${errorBox} mb-4`}>{error}</p>}
       {loading && <p className="text-muted">Chargement des paiements…</p>}
       {!loading && !error && shown.length === 0 && (
@@ -158,6 +209,7 @@ export function OrdersPage() {
           const badge = STATUS_BADGE[o.payment_status]
           const cleanPhone = o.customer_phone.replace(/\D/g, '')
           const contactUrl = cleanPhone ? `https://wa.me/${cleanPhone}` : ''
+          const currentDelivery: DeliveryStatus = o.delivery_status ?? 'none'
           return (
             <article key={o.id} className={`${panel} overflow-hidden`}>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/70 bg-leaf-soft/30 px-4 py-3">
@@ -173,6 +225,11 @@ export function OrdersPage() {
                   }`}>
                     {o.payment_method === 'wave' ? 'Wave (+1 %)' : 'À la livraison'}
                   </span>
+                  {o.stock_deducted && (
+                    <span className="rounded-full border border-leaf/25 bg-white px-2 py-0.5 text-[11px] font-medium text-leaf">
+                      Stock déduit
+                    </span>
+                  )}
                 </div>
                 <span className="text-xs text-muted">{formatDate(o.created_at)}</span>
               </div>
@@ -208,6 +265,45 @@ export function OrdersPage() {
                       </li>
                     ))}
                   </ul>
+
+                  {/* Suivi de livraison géré par l'administrateur */}
+                  {o.payment_status === 'confirmed' && (
+                    <div className="rounded-xl border border-line/90 bg-white p-3">
+                      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
+                        <Truck className="h-3.5 w-3.5 text-leaf" />
+                        État de la livraison
+                      </p>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                        {DELIVERY_STEPS.map((step) => {
+                          const active = currentDelivery === step.id
+                          return (
+                            <button
+                              key={step.id}
+                              type="button"
+                              disabled={busyId === o.id}
+                              aria-pressed={active}
+                              onClick={() => handleDelivery(o, step.id)}
+                              className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+                                active
+                                  ? 'border-leaf bg-leaf text-white shadow-xs'
+                                  : 'border-line bg-white text-ink hover:border-leaf'
+                              }`}
+                            >
+                              {step.id === 'preparing' && <Package className="h-3.5 w-3.5 shrink-0" />}
+                              {step.id === 'in_transit' && <Truck className="h-3.5 w-3.5 shrink-0" />}
+                              {step.id === 'delivered' && <Check className="h-3.5 w-3.5 shrink-0" />}
+                              <span className="truncate">{step.short}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                      {o.delivery_updated_at && (
+                        <p className="mt-2 text-right text-[11px] text-muted">
+                          Livraison mise à jour le {formatDate(o.delivery_updated_at)}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-col justify-between gap-3">
@@ -235,15 +331,16 @@ export function OrdersPage() {
                       <button
                         type="button"
                         disabled={busyId === o.id || o.payment_status === 'confirmed'}
-                        onClick={() => decide(o, 'confirmed')}
+                        onClick={() => handleConfirm(o)}
                         className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-leaf px-3 py-2 text-sm font-semibold text-white transition hover:bg-leaf/90 disabled:cursor-not-allowed disabled:opacity-45"
                       >
                         <Check className="h-4 w-4" /> Confirmer
                       </button>
                       <button
                         type="button"
-                        disabled={busyId === o.id || o.payment_status === 'rejected'}
-                        onClick={() => decide(o, 'rejected')}
+                        disabled={busyId === o.id || o.payment_status === 'rejected' || o.stock_deducted}
+                        onClick={() => handleReject(o)}
+                        title={o.stock_deducted ? 'Le stock a déjà été déduit pour cette commande.' : undefined}
                         className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-alert/35 bg-white px-3 py-2 text-sm font-semibold text-alert transition hover:bg-alert/10 disabled:cursor-not-allowed disabled:opacity-45"
                       >
                         <X className="h-4 w-4" /> Rejeter
@@ -251,7 +348,7 @@ export function OrdersPage() {
                     </div>
                     {o.reviewed_at && (
                       <p className="text-right text-[11px] text-muted">
-                        Mis à jour le {formatDate(o.reviewed_at)}
+                        Paiement mis à jour le {formatDate(o.reviewed_at)}
                       </p>
                     )}
                   </div>

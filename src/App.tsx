@@ -45,6 +45,19 @@ export default function App() {
 
   useEffect(() => { loadCatalog() }, [loadCatalog])
 
+  // Rafraîchit le stock catalogue lorsque le client revient sur l'onglet ou la boutique.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') {
+        Promise.all([fetchCatalog(), fetchLocalities()])
+          .then(([p, l]) => { setProducts(p); setLocalities(l); setLoadState('ok') })
+          .catch(() => { /* garde l'affichage actuel si la reconnexion échoue */ })
+      }
+    }
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
+
   const showToast = useCallback((msg: string) => {
     setToast(msg)
     window.setTimeout(() => setToast(null), 3000)
@@ -117,8 +130,8 @@ export default function App() {
     )
   }
 
-  // Page compte client
-  if (hash === '#/compte') {
+  // Page compte client et suivi des commandes
+  if (hash === '#/compte' || hash === '#/commandes') {
     return (
       <>
         <AccountPage onOpenCart={() => setCartOpen(true)} />

@@ -1,11 +1,24 @@
-import { useEffect, useState } from 'react'
-import { ArrowLeft, ExternalLink, LogOut, Mail, Phone, Shield, ShoppingBag, Store } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ExternalLink,
+  LogOut,
+  Mail,
+  Package,
+  Phone,
+  RefreshCw,
+  Shield,
+  ShoppingBag,
+  Store,
+  Truck,
+} from 'lucide-react'
 import { initialsOf, useAuth } from './AuthContext'
 import { AuthPage } from './AuthPage'
 import { useCart } from '../cart/CartContext'
 import { useIsAdmin } from '../../admin/useIsAdmin'
 import { fcfa } from '../../lib/format'
-import { listMyOrders, type ShopOrder } from '../../lib/orders'
+import { DELIVERY_STEPS, deliveryLabelOf, listMyOrders, type DeliveryStatus, type ShopOrder } from '../../lib/orders'
 import { buildWavePayUrl } from '../../lib/wave'
 
 interface Props {
@@ -14,6 +27,11 @@ interface Props {
 
 const formatCiPhone = (phone: string) =>
   phone.replace(/^\+225(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/, '+225 $1 $2 $3 $4 $5')
+
+const stepIndexOf = (status: DeliveryStatus | undefined) => {
+  if (!status || status === 'none') return -1
+  return DELIVERY_STEPS.findIndex((s) => s.id === status)
+}
 
 export function AccountPage({ onOpenCart }: Props) {
   const { user, loading, signOut } = useAuth()
@@ -27,7 +45,7 @@ export function AccountPage({ onOpenCart }: Props) {
     return () => { document.title = 'Boutique CI' }
   }, [])
 
-  useEffect(() => {
+  const loadOrders = useCallback(() => {
     if (!user) return
     setOrdersLoading(true)
     listMyOrders()
@@ -35,6 +53,16 @@ export function AccountPage({ onOpenCart }: Props) {
       .catch(() => setOrders([]))
       .finally(() => setOrdersLoading(false))
   }, [user])
+
+  useEffect(() => { loadOrders() }, [loadOrders])
+
+  // Rafraîchit automatiquement l'état des commandes quand le client revient sur l'onglet.
+  useEffect(() => {
+    if (!user) return
+    const onFocus = () => loadOrders()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [user, loadOrders])
 
   if (loading) {
     return (
@@ -98,6 +126,131 @@ export function AccountPage({ onOpenCart }: Props) {
           </div>
         </section>
 
+        {/* Historique et suivi détaillé des commandes (en premier pour une visibilité immédiate) */}
+        <section className="mt-6 rounded-2xl border border-line/80 bg-white/95 p-5 shadow-xs sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-bold">Mes commandes</h2>
+              <p className="mt-0.5 text-sm text-muted">
+                Suivez la validation de votre paiement et l’avancement de votre livraison.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={loadOrders}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink transition hover:border-leaf"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${ordersLoading ? 'animate-spin' : ''}`} />
+              Actualiser
+            </button>
+          </div>
+
+          {ordersLoading && orders.length === 0 && <p className="mt-4 text-sm text-muted">Chargement…</p>}
+          {!ordersLoading && orders.length === 0 && (
+            <div className="mt-4 rounded-xl border border-dashed border-line bg-paper/70 p-6 text-center">
+              <p className="text-sm text-muted">Vous n’avez pas encore passé de commande.</p>
+              <a
+                href="#/"
+                className="mt-3 inline-flex items-center gap-2 rounded-xl bg-leaf px-4 py-2 text-xs font-semibold text-white"
+              >
+                <Store className="h-4 w-4" /> Découvrir la boutique
+              </a>
+            </div>
+          )}
+
+          {orders.length > 0 && (
+            <ul className="mt-4 space-y-4">
+              {orders.map((o) => {
+                const badge =
+                  o.payment_status === 'confirmed'
+                    ? { label: 'Paiement confirmé', cls: 'bg-leaf-soft text-leaf' }
+                    : o.payment_status === 'rejected'
+                      ? { label: 'Paiement rejeté', cls: 'bg-alert/10 text-alert' }
+                      : { label: 'Paiement en attente', cls: 'bg-sun-soft text-ink' }
+                const activeStep = stepIndexOf(o.delivery_status)
+
+                return (
+                  <li key={o.id} className="overflow-hidden rounded-2xl border border-line/90 bg-white">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/70 bg-paper/70 px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-display font-bold text-ink">{o.reference}</span>
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.cls}`}>
+                          {badge.label}
+                        </span>
+                        <span className="text-xs text-muted">
+                          {o.payment_method === 'wave' ? 'Wave (+1 %)' : 'À la livraison'}
+                        </span>
+                      </div>
+                      <span className="font-display font-bold text-leaf">{fcfa(o.total_amount)}</span>
+                    </div>
+
+                    <div className="space-y-3 p-4 text-sm">
+                      <p className="text-xs text-muted">
+                        {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(o.created_at))}
+                        {' · '}
+                        {o.locality_name} — {o.address}
+                      </p>
+
+                      {/* Articles commandés */}
+                      <ul className="space-y-1 rounded-xl bg-paper/70 px-3 py-2 text-xs">
+                        {o.items.map((item, idx) => (
+                          <li key={`${item.variantId}-${idx}`} className="flex justify-between gap-2">
+                            <span>{item.quantity} × {item.name} <span className="text-muted">({item.label})</span></span>
+                            <span className="shrink-0 font-medium">{fcfa(item.unitPrice * item.quantity)}</span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      {/* Suivi visuel de livraison (3 étapes) */}
+                      {o.payment_status === 'confirmed' && (
+                        <div className="pt-1">
+                          <p className="mb-2 text-xs font-semibold text-leaf">
+                            État : {deliveryLabelOf(o.delivery_status ?? 'preparing')}
+                          </p>
+                          <ol className="grid grid-cols-3 gap-2">
+                            {DELIVERY_STEPS.map((step, i) => {
+                              const done = activeStep >= i
+                              const current = activeStep === i
+                              return (
+                                <li
+                                  key={step.id}
+                                  className={`flex flex-col items-center rounded-xl border px-2 py-2.5 text-center text-[11px] font-semibold transition ${
+                                    current
+                                      ? 'border-leaf bg-leaf text-white shadow-xs'
+                                      : done
+                                        ? 'border-leaf/30 bg-leaf-soft text-leaf'
+                                        : 'border-line bg-paper/60 text-muted'
+                                  }`}
+                                >
+                                  {step.id === 'preparing' && <Package className="mb-1 h-4 w-4" />}
+                                  {step.id === 'in_transit' && <Truck className="mb-1 h-4 w-4" />}
+                                  {step.id === 'delivered' && <CheckCircle2 className="mb-1 h-4 w-4" />}
+                                  <span className="leading-tight">{step.short}</span>
+                                </li>
+                              )
+                            })}
+                          </ol>
+                        </div>
+                      )}
+
+                      {o.payment_method === 'wave' && o.payment_status === 'pending' && (
+                        <a
+                          href={buildWavePayUrl(o.total_amount)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-leaf px-4 py-2 text-xs font-semibold text-white transition hover:bg-leaf/90"
+                        >
+                          Ouvrir Wave pour payer ({fcfa(o.total_amount)}) <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+
         <div className="mt-6 grid gap-5 sm:grid-cols-2">
           {/* Coordonnées */}
           <section className="rounded-2xl border border-line/80 bg-white/95 p-6 shadow-xs">
@@ -154,63 +307,6 @@ export function AccountPage({ onOpenCart }: Props) {
           </section>
         </div>
 
-        {/* Historique des commandes */}
-        <section className="mt-6 rounded-2xl border border-line/80 bg-white/95 p-6 shadow-xs">
-          <h2 className="font-display text-lg font-bold">Mes commandes</h2>
-          <p className="mt-1 text-sm text-muted">Suivez l’état de validation de vos commandes et paiements Wave.</p>
-
-          {ordersLoading && <p className="mt-4 text-sm text-muted">Chargement…</p>}
-          {!ordersLoading && orders.length === 0 && (
-            <p className="mt-4 rounded-xl border border-dashed border-line bg-paper/70 p-5 text-center text-sm text-muted">
-              Vous n’avez pas encore passé de commande.
-            </p>
-          )}
-          {!ordersLoading && orders.length > 0 && (
-            <ul className="mt-4 divide-y divide-line">
-              {orders.map((o) => {
-                const badge =
-                  o.payment_status === 'confirmed'
-                    ? { label: 'Confirmé', cls: 'bg-leaf-soft text-leaf' }
-                    : o.payment_status === 'rejected'
-                      ? { label: 'Rejeté', cls: 'bg-alert/10 text-alert' }
-                      : { label: 'En attente', cls: 'bg-sun-soft text-ink' }
-                return (
-                  <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-sm">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-display font-bold text-ink">{o.reference}</span>
-                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.cls}`}>{badge.label}</span>
-                        <span className="text-xs text-muted">
-                          {o.payment_method === 'wave' ? 'Wave (+1 %)' : 'À la livraison'}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-xs text-muted">
-                        {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(o.created_at))}
-                        {' · '}
-                        {o.locality_name}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <span className="font-bold text-leaf">{fcfa(o.total_amount)}</span>
-                      {o.payment_method === 'wave' && o.payment_status === 'pending' && (
-                        <a
-                          href={buildWavePayUrl(o.total_amount)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border border-leaf/35 bg-leaf-soft/60 px-3 py-1.5 text-xs font-semibold text-leaf transition hover:bg-leaf-soft"
-                        >
-                          Payer Wave <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      )}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </section>
-
         {isAdmin && (
           <section className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-leaf/25 bg-leaf-soft/75 p-5">
             <div className="flex items-center gap-3">
@@ -219,7 +315,7 @@ export function AccountPage({ onOpenCart }: Props) {
               </span>
               <div>
                 <p className="font-display font-bold text-leaf">Accès administrateur actif</p>
-                <p className="text-sm text-muted">Gérez le catalogue, le stock et les localités de livraison.</p>
+                <p className="text-sm text-muted">Gérez le catalogue, le stock, les paiements et les livraisons.</p>
               </div>
             </div>
             <a href="#/admin/produits" className="rounded-xl bg-leaf px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-leaf/90">

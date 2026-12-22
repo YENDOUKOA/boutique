@@ -2,6 +2,17 @@ import { supabase } from './supabase'
 
 export type PaymentMethod = 'cod' | 'wave'
 export type PaymentStatus = 'pending' | 'confirmed' | 'rejected'
+export type DeliveryStatus = 'none' | 'preparing' | 'in_transit' | 'delivered'
+
+export const DELIVERY_STEPS: { id: Exclude<DeliveryStatus, 'none'>; short: string; label: string }[] = [
+  { id: 'preparing', short: 'En préparation', label: 'Préparation pour la livraison' },
+  { id: 'in_transit', short: 'En route', label: 'En route pour la livraison' },
+  { id: 'delivered', short: 'Livré', label: 'Livré' },
+]
+
+export function deliveryLabelOf(status: DeliveryStatus): string {
+  return DELIVERY_STEPS.find((s) => s.id === status)?.label ?? 'En attente de validation'
+}
 
 export interface OrderItem {
   variantId: string
@@ -27,6 +38,9 @@ export interface ShopOrder {
   payment_fee: number
   total_amount: number
   payment_status: PaymentStatus
+  stock_deducted?: boolean
+  delivery_status?: DeliveryStatus
+  delivery_updated_at?: string | null
   admin_note: string | null
   created_at: string
   reviewed_at: string | null
@@ -57,7 +71,7 @@ function makeReference(): string {
 
 function explainOrderError(err: { code?: string; message?: string } | null): string {
   const msg = (err?.message ?? '').toLowerCase()
-  if (err?.code === '42P01' || msg.includes('shop_orders') && msg.includes('does not exist')) {
+  if (err?.code === '42P01' || (msg.includes('shop_orders') && msg.includes('does not exist'))) {
     return 'L’enregistrement des commandes n’est pas encore activé. Merci de contacter le vendeur.'
   }
   if (err?.code === '42501' || msg.includes('row-level security')) {
@@ -121,16 +135,34 @@ export async function listAllOrders(): Promise<ShopOrder[]> {
   return (data ?? []) as ShopOrder[]
 }
 
-export async function reviewOrderPayment(input: {
+/** Confirme un paiement, diminue le stock de façon atomique et passe en « Préparation pour la livraison ». */
+export async function confirmOrderPayment(input: {
   orderId: string
-  status: 'confirmed' | 'rejected'
+  adminNote?: string
+}): Promise<ShopOrder> {
+  const { data, error } = await supabase.rpc('confirm_shop_order_payment', {
+    p_order_id: input.orderId,
+    p_admin_note: input.adminNote?.trim() || null,
+  })
+  if (error || !data) {
+    const msg = error?.message ?? ''
+    if (msg.toLowerCase().includes('confirm_shop_order_payment') && msg.toLowerCase().includes('not')) {
+      throw new Error('Exécutez le script mis à jour supabase/orders_setup.sql dans Supabase pour activer la déduction automatique du stock.')
+    }
+    throw new Error(msg || 'Impossible de confirmer ce paiement.')
+  }
+  return data as ShopOrder
+}
+
+export async function rejectOrderPayment(input: {
+  orderId: string
   adminId: string
   adminNote?: string
 }): Promise<ShopOrder> {
   const { data, error } = await supabase
     .from('shop_orders')
     .update({
-      payment_status: input.status,
+      payment_status: 'rejected',
       admin_note: input.adminNote?.trim() || null,
       reviewed_at: new Date().toISOString(),
       reviewed_by: input.adminId,
@@ -139,6 +171,30 @@ export async function reviewOrderPayment(input: {
     .select('*')
     .single()
 
-  if (error || !data) throw new Error(error?.message || 'Impossible de mettre à jour ce paiement.')
+  if (error || !data) throw new Error(error?.message || 'Impossible de rejeter ce paiement.')
+  return data as ShopOrder
+}
+
+export async function updateDeliveryStatus(input: {
+  orderId: string
+  deliveryStatus: Exclude<DeliveryStatus, 'none'>
+}): Promise<ShopOrder> {
+  const { data, error } = await supabase
+    .from('shop_orders')
+    .update({
+      delivery_status: input.deliveryStatus,
+      delivery_updated_at: new Date().toISOString(),
+    })
+    .eq('id', input.orderId)
+    .select('*')
+    .single()
+
+  if (error || !data) {
+    throw new Error(
+      error?.message?.toLowerCase().includes('delivery_status')
+        ? 'Exécutez le script mis à jour supabase/orders_setup.sql dans Supabase pour activer le suivi de livraison.'
+        : error?.message || 'Impossible de mettre à jour le statut de livraison.',
+    )
+  }
   return data as ShopOrder
 }

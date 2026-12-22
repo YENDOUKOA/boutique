@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { deleteLocality, listLocalities, saveLocality, type AdminLocality } from './api'
-import { btnGhost, btnPrimary, errorBox, input, panel } from './ui'
+import { btnGhost, btnPrimary, errorBox, input, inputBase, panel } from './ui'
 
 interface Draft { id?: string; name: string; fee: string; is_active: boolean }
 
@@ -53,9 +53,9 @@ export function LocalitiesPage() {
           const d = draftOf(l)
           return (
             <li key={l.id} className="flex flex-wrap items-center gap-3 p-3">
-              <input value={d.name} onChange={(e) => setDrafts((s) => ({ ...s, [l.id]: { ...d, name: e.target.value } }))} aria-label="Nom de la localité" className={`${input} min-w-48 flex-1`} />
-              <div className="flex items-center gap-1">
-                <input inputMode="numeric" value={d.fee} onChange={(e) => setDrafts((s) => ({ ...s, [l.id]: { ...d, fee: e.target.value } }))} aria-label={`Frais de livraison ${l.name}`} className={`${input} w-24 text-right`} />
+              <input value={d.name} onChange={(e) => setDrafts((s) => ({ ...s, [l.id]: { ...d, name: e.target.value } }))} aria-label="Nom de la localité" className={`${inputBase} min-w-44 flex-1`} />
+              <div className="flex shrink-0 items-center gap-1">
+                <input inputMode="numeric" value={d.fee} onChange={(e) => setDrafts((s) => ({ ...s, [l.id]: { ...d, fee: e.target.value } }))} aria-label={`Frais de livraison ${l.name}`} className={`${inputBase} w-24 shrink-0 text-right`} />
                 <span className="text-sm text-muted">FCFA</span>
               </div>
               <label className="flex items-center gap-2 text-sm">
@@ -76,7 +76,7 @@ export function LocalitiesPage() {
         <label className="min-w-48 flex-1 text-sm"><span className="mb-1 block font-medium">Nouvelle localité</span>
           <input required value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value })} placeholder="Abidjan - Marcory" className={input} /></label>
         <label className="text-sm"><span className="mb-1 block font-medium">Frais (FCFA)</span>
-          <input required inputMode="numeric" value={adding.fee} onChange={(e) => setAdding({ ...adding, fee: e.target.value })} placeholder="1500" className={`${input} w-28`} /></label>
+          <input required inputMode="numeric" value={adding.fee} onChange={(e) => setAdding({ ...adding, fee: e.target.value })} placeholder="1500" className={`${inputBase} w-28`} /></label>
         <button type="submit" className={btnGhost}>Ajouter</button>
       </form>
     </div>
