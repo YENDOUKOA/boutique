@@ -1,6 +1,6 @@
 /**
- * AUTHENTIFICATION RÉELLE (Supabase) : code à usage unique (OTP) reçu par SMS ou par e-mail.
- * Le reste de l'application n'a pas changé : il utilise toujours useAuth() -> { user, ... }.
+ * AUTHENTIFICATION RÉELLE (Supabase) : e-mail + mot de passe.
+ * Aucun envoi d'e-mail OTP à chaque connexion : évite les rebonds et les limites SMTP.
  */
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
@@ -15,25 +15,18 @@ export interface Account {
   email?: string // si le client s'est inscrit par e-mail
 }
 
-export type Channel = 'sms' | 'email'
-export interface CodeTarget {
-  channel: Channel
-  value: string // numéro E.164 ou adresse e-mail
-}
-
-export interface RequestCodeInput {
-  mode: 'signup' | 'signin'
-  channel: Channel
-  identifier: string
-  firstName?: string
-  lastName?: string
+export interface SignUpInput {
+  firstName: string
+  lastName: string
+  email: string
+  phone?: string
+  password: string
 }
 
 interface AuthState {
   user: Account | null
   loading: boolean
-  requestCode: (input: RequestCodeInput) => Promise<CodeTarget>
-  verifyCode: (target: CodeTarget, code: string) => Promise<Account>
+  signUpWithPassword: (input: SignUpInput) => Promise<{ account: Account; needsConfirmation: boolean }>
   signInWithPassword: (email: string, password: string) => Promise<Account>
   signOut: () => Promise<void>
 }
@@ -44,11 +37,12 @@ export const initialsOf = (a: Pick<Account, 'firstName' | 'lastName' | 'email'>)
 
 function toAccount(u: User): Account {
   const meta = (u.user_metadata ?? {}) as Record<string, unknown>
+  const metaPhone = typeof meta.phone === 'string' && meta.phone.trim() ? meta.phone.trim() : undefined
   return {
     id: u.id,
     firstName: String(meta.first_name ?? ''),
     lastName: String(meta.last_name ?? ''),
-    phone: u.phone ? `+${u.phone.replace(/^\+/, '')}` : undefined,
+    phone: u.phone ? `+${u.phone.replace(/^\+/, '')}` : metaPhone,
     email: u.email || undefined,
   }
 }
@@ -77,56 +71,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       loading,
 
-      async requestCode({ mode, channel, identifier, firstName = '', lastName = '' }) {
-        if (mode === 'signup' && (!firstName.trim() || !lastName.trim())) {
-          throw new Error('Indiquez votre nom et votre prénom.')
+      async signUpWithPassword({ firstName, lastName, email: rawEmail, phone: rawPhone = '', password }) {
+        if (!firstName.trim() || !lastName.trim()) {
+          throw new Error('Indiquez votre prénom et votre nom.')
+        }
+        const email = rawEmail.trim().toLowerCase()
+        if (!EMAIL_RE.test(email)) {
+          throw new Error('Adresse e-mail invalide.')
+        }
+        let normalizedPhone: string | undefined
+        if (rawPhone.trim()) {
+          const parsed = toE164(rawPhone, 'CI')
+          if (!parsed) throw new Error('Numéro de téléphone invalide. Exemple : 07 01 02 03 04.')
+          normalizedPhone = parsed
+        }
+        if (password.length < 6) {
+          throw new Error('Le mot de passe doit contenir au moins 6 caractères.')
         }
 
-        let target: CodeTarget
-        if (channel === 'sms') {
-          const phone = toE164(identifier, 'CI')
-          if (!phone) throw new Error('Numéro invalide. Exemple : 07 01 02 03 04.')
-          target = { channel, value: phone }
-        } else {
-          const email = identifier.trim().toLowerCase()
-          if (!EMAIL_RE.test(email)) throw new Error('Adresse e-mail invalide.')
-          target = { channel, value: email }
-        }
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              first_name: firstName.trim(),
+              last_name: lastName.trim(),
+              ...(normalizedPhone ? { phone: normalizedPhone } : {}),
+            },
+          },
+        })
 
-        const options = {
-          shouldCreateUser: mode === 'signup',
-          data: mode === 'signup' ? { first_name: firstName.trim(), last_name: lastName.trim() } : undefined,
-        }
-        const { error } = await supabase.auth.signInWithOtp(
-          channel === 'sms' ? { phone: target.value, options } : { email: target.value, options },
-        )
-
-        if (error) {
-          const msg = error.message.toLowerCase()
-          if (msg.includes('signups not allowed') || msg.includes('not found')) {
-            throw new Error(
-              `Aucun compte avec ${channel === 'sms' ? 'ce numéro' : 'cet e-mail'}. Créez un compte.`,
-            )
+        if (error || !data.user) {
+          const msg = (error?.message ?? '').toLowerCase()
+          if (msg.includes('already registered') || msg.includes('already exists')) {
+            throw new Error('Un compte existe déjà avec cette adresse e-mail. Connectez-vous.')
           }
-          if (error.status === 429 || msg.includes('rate') || msg.includes('seconds')) {
-            throw new Error('Trop de tentatives. Patientez une minute avant de redemander un code.')
+          if (msg.includes('password')) {
+            throw new Error('Choisissez un mot de passe d’au moins 6 caractères.')
           }
-          throw new Error('Impossible d’envoyer le code pour le moment. Réessayez dans un instant.')
+          if (error?.status === 429 || msg.includes('rate')) {
+            throw new Error('Trop de tentatives. Patientez un instant avant de réessayer.')
+          }
+          throw new Error('Impossible de créer le compte pour le moment. Réessayez.')
         }
-        return target
-      },
 
-      async verifyCode(target, code) {
-        const token = code.trim()
-        const { data, error } = await supabase.auth.verifyOtp(
-          target.channel === 'sms'
-            ? { phone: target.value, token, type: 'sms' }
-            : { email: target.value, token, type: 'email' },
-        )
-        if (error || !data.user) throw new Error('Code incorrect ou expiré.')
         const account = toAccount(data.user)
-        setUser(account)
-        return account
+        const needsConfirmation = !data.session
+        if (!needsConfirmation) {
+          setUser(account)
+        }
+        return { account, needsConfirmation }
       },
 
       async signInWithPassword(rawEmail, password) {

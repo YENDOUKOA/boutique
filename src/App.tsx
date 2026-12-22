@@ -198,7 +198,7 @@ export default function App() {
             >
               <MessageCircle className="h-4 w-4 shrink-0 text-sun" /> Discuter sur WhatsApp
             </a>
-            <p className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 shrink-0 text-sun" /> Connexion sécurisée par code unique</p>
+            <p className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 shrink-0 text-sun" /> Compte sécurisé et suivi de commande</p>
           </div>
         </section>
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Mail, Smartphone } from 'lucide-react'
-import { useAuth, type Account, type Channel, type CodeTarget } from './AuthContext'
+import { Eye, EyeOff } from 'lucide-react'
+import { useAuth, type Account } from './AuthContext'
 
 export type AuthMode = 'signup' | 'signin'
 
@@ -10,58 +10,61 @@ interface Props {
   onModeChange?: (mode: AuthMode) => void
   /** Cache les onglets Inscription / Connexion (utile pour l'accès administrateur). */
   allowSignup?: boolean
-  /** Texte d'en-tête affiché par le parent si besoin. */
-  onStepChange?: (state: { mode: AuthMode; target: CodeTarget | null }) => void
+  /** Notifie le parent quand l'onglet actif change. */
+  onStepChange?: (state: { mode: AuthMode }) => void
 }
 
 const field =
   'w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm placeholder:text-muted/70 transition-colors focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/15'
 
-const RESEND_SECONDS = 30
-
 export function AuthForm({ initialMode, onSuccess, onModeChange, allowSignup = true, onStepChange }: Props) {
-  const { requestCode, verifyCode } = useAuth()
+  const { signUpWithPassword, signInWithPassword } = useAuth()
   const [mode, setMode] = useState<AuthMode>(allowSignup ? initialMode : 'signin')
-  const [channel, setChannel] = useState<Channel>('sms')
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
-  const [identifier, setIdentifier] = useState('')
-  const [code, setCode] = useState('')
-  const [target, setTarget] = useState<CodeTarget | null>(null)
+  const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [cooldown, setCooldown] = useState(0)
   const firstField = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     setMode(allowSignup ? initialMode : 'signin')
-    setTarget(null)
     setError(null)
+    setNotice(null)
   }, [initialMode, allowSignup])
 
   useEffect(() => {
-    onStepChange?.({ mode, target })
-  }, [mode, target, onStepChange])
+    onStepChange?.({ mode })
+  }, [mode, onStepChange])
 
   useEffect(() => {
     firstField.current?.focus()
-  }, [mode, channel, target])
+  }, [mode])
 
-  useEffect(() => {
-    if (cooldown <= 0) return
-    const t = window.setTimeout(() => setCooldown((c) => c - 1), 1000)
-    return () => window.clearTimeout(t)
-  }, [cooldown])
-
-  async function send(e?: FormEvent) {
-    e?.preventDefault()
+  async function submit(e: FormEvent) {
+    e.preventDefault()
     setError(null)
+    setNotice(null)
     setBusy(true)
     try {
-      const t = await requestCode({ mode, channel, identifier, firstName, lastName })
-      setTarget(t)
-      setCode('')
-      setCooldown(RESEND_SECONDS)
+      if (mode === 'signup' && allowSignup) {
+        const res = await signUpWithPassword({ firstName, lastName, email, phone, password })
+        if (res.needsConfirmation) {
+          setNotice(
+            'Compte créé ! Vérifiez votre boîte e-mail pour confirmer votre adresse, puis connectez-vous.',
+          )
+          setMode('signin')
+          onModeChange?.('signin')
+          return
+        }
+        onSuccess(res.account)
+      } else {
+        onSuccess(await signInWithPassword(email, password))
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Une erreur est survenue. Réessayez.')
     } finally {
@@ -69,71 +72,11 @@ export function AuthForm({ initialMode, onSuccess, onModeChange, allowSignup = t
     }
   }
 
-  async function verify(e: FormEvent) {
-    e.preventDefault()
-    if (!target) return
-    setError(null)
-    setBusy(true)
-    try {
-      onSuccess(await verifyCode(target, code))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Code incorrect ou expiré.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const reset = (m: AuthMode) => {
     setMode(m)
-    setTarget(null)
     setError(null)
+    setNotice(null)
     onModeChange?.(m)
-  }
-
-  if (target) {
-    return (
-      <form onSubmit={verify} className="space-y-4">
-        <input
-          ref={firstField}
-          value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={8}
-          aria-label="Code de vérification"
-          placeholder="······"
-          className={`${field} py-3 text-center text-2xl font-semibold tracking-[0.45em]`}
-        />
-
-        {error && <p role="alert" className="rounded-xl border border-alert/20 bg-alert/10 px-3.5 py-2.5 text-sm text-alert">{error}</p>}
-
-        <button
-          type="submit"
-          disabled={busy || code.length < 6}
-          className="w-full rounded-xl bg-leaf py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-leaf/92 disabled:opacity-50"
-        >
-          {busy ? 'Vérification…' : 'Valider le code'}
-        </button>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm">
-          <button
-            type="button"
-            onClick={() => { setTarget(null); setError(null) }}
-            className="text-muted underline underline-offset-2 transition hover:text-ink"
-          >
-            Changer {target.channel === 'sms' ? 'de numéro' : 'd’e-mail'}
-          </button>
-          <button
-            type="button"
-            disabled={cooldown > 0 || busy}
-            onClick={() => send()}
-            className="font-semibold text-leaf transition hover:text-leaf/80 disabled:text-muted"
-          >
-            {cooldown > 0 ? `Renvoyer (${cooldown} s)` : 'Renvoyer le code'}
-          </button>
-        </div>
-      </form>
-    )
   }
 
   return (
@@ -155,68 +98,113 @@ export function AuthForm({ initialMode, onSuccess, onModeChange, allowSignup = t
         </div>
       )}
 
-      <form onSubmit={send} className="space-y-3.5" noValidate>
+      <form onSubmit={submit} className="space-y-3.5" noValidate>
         {mode === 'signup' && allowSignup && (
-          <div className="grid grid-cols-2 gap-3">
-            <label className="text-sm">
-              <span className="mb-1.5 block font-medium">Prénom</span>
-              <input ref={firstField} required value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" placeholder="Aïcha" className={field} />
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-sm">
+                <span className="mb-1.5 block font-medium">Prénom</span>
+                <input
+                  ref={firstField}
+                  required
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  autoComplete="given-name"
+                  placeholder="Aïcha"
+                  className={field}
+                />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1.5 block font-medium">Nom</span>
+                <input
+                  required
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  autoComplete="family-name"
+                  placeholder="Koné"
+                  className={field}
+                />
+              </label>
+            </div>
+
+            <label className="block text-sm">
+              <span className="mb-1.5 block font-medium">
+                Téléphone WhatsApp <span className="font-normal text-muted">(recommandé)</span>
+              </span>
+              <input
+                type="tel"
+                inputMode="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                autoComplete="tel"
+                placeholder="07 01 02 03 04"
+                className={field}
+              />
             </label>
-            <label className="text-sm">
-              <span className="mb-1.5 block font-medium">Nom</span>
-              <input required value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" placeholder="Koné" className={field} />
-            </label>
-          </div>
+          </>
         )}
 
-        <div>
-          <span className="mb-1.5 block text-sm font-medium">Recevoir le code</span>
-          <div role="group" aria-label="Où recevoir le code" className="grid grid-cols-2 gap-2 text-sm">
-            {([
-              { id: 'sms', label: 'Par SMS', Icon: Smartphone },
-              { id: 'email', label: 'Par e-mail', Icon: Mail },
-            ] as const).map(({ id, label, Icon }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={channel === id}
-                onClick={() => { setChannel(id); setIdentifier(''); setError(null) }}
-                className={`flex items-center justify-center gap-2 rounded-xl border py-2.5 transition ${
-                  channel === id
-                    ? 'border-leaf bg-leaf-soft font-semibold text-leaf shadow-xs'
-                    : 'border-line bg-white text-ink hover:border-leaf/50'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
         <label className="block text-sm">
-          <span className="mb-1.5 block font-medium">{channel === 'sms' ? 'Numéro de téléphone' : 'Adresse e-mail'}</span>
+          <span className="mb-1.5 block font-medium">Adresse e-mail</span>
           <input
             ref={mode === 'signin' || !allowSignup ? firstField : undefined}
             required
-            type={channel === 'sms' ? 'tel' : 'email'}
-            inputMode={channel === 'sms' ? 'tel' : 'email'}
-            value={identifier}
-            onChange={(e) => setIdentifier(e.target.value)}
-            placeholder={channel === 'sms' ? '07 01 02 03 04' : 'vous@exemple.com'}
-            autoComplete={channel === 'sms' ? 'tel' : 'email'}
+            type="email"
+            inputMode="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder={allowSignup ? 'vous@exemple.com' : 'admin@exemple.com'}
+            autoComplete="email"
             className={field}
           />
         </label>
 
-        {error && <p role="alert" className="rounded-xl border border-alert/20 bg-alert/10 px-3.5 py-2.5 text-sm text-alert">{error}</p>}
+        <label className="block text-sm">
+          <span className="mb-1.5 block font-medium">Mot de passe</span>
+          <div className="relative">
+            <input
+              required
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={mode === 'signup' ? '6 caractères minimum' : 'Votre mot de passe'}
+              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+              className={`${field} pr-11`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-muted transition hover:bg-line/60 hover:text-ink"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+        </label>
+
+        {notice && (
+          <p role="status" className="rounded-xl border border-leaf/25 bg-leaf-soft px-3.5 py-2.5 text-sm text-leaf">
+            {notice}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="rounded-xl border border-alert/20 bg-alert/10 px-3.5 py-2.5 text-sm text-alert">
+            {error}
+          </p>
+        )}
 
         <button
           type="submit"
           disabled={busy}
           className="w-full rounded-xl bg-leaf py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-leaf/92 disabled:opacity-50"
         >
-          {busy ? 'Envoi du code…' : 'Recevoir mon code'}
+          {busy
+            ? mode === 'signup'
+              ? 'Création du compte…'
+              : 'Connexion…'
+            : mode === 'signup'
+              ? 'Créer mon compte'
+              : 'Se connecter'}
         </button>
       </form>
 

@@ -255,7 +255,7 @@ export function AccountPage({ onOpenCart }: Props) {
           {/* Coordonnées */}
           <section className="rounded-2xl border border-line/80 bg-white/95 p-6 shadow-xs">
             <h2 className="font-display text-lg font-bold">Mes coordonnées</h2>
-            <p className="mt-1 text-sm text-muted">Informations liées à votre connexion sécurisée par code unique.</p>
+            <p className="mt-1 text-sm text-muted">Informations liées à votre compte Boutique CI.</p>
             <dl className="mt-4 space-y-3 text-sm">
               {user.phone && (
                 <div className="flex items-center gap-3 rounded-xl bg-leaf-soft/50 px-3.5 py-2.5">

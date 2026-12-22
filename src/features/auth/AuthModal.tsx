@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { X } from 'lucide-react'
-import type { Account, CodeTarget } from './AuthContext'
+import type { Account } from './AuthContext'
 import { AuthForm, type AuthMode } from './AuthForm'
 
 export type { AuthMode }
@@ -12,10 +12,7 @@ interface Props {
 }
 
 export function AuthModal({ initialMode, onClose, onSuccess }: Props) {
-  const [step, setStep] = useState<{ mode: AuthMode; target: CodeTarget | null }>({
-    mode: initialMode,
-    target: null,
-  })
+  const [mode, setMode] = useState<AuthMode>(initialMode)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -23,11 +20,11 @@ export function AuthModal({ initialMode, onClose, onSuccess }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const onStepChange = useCallback((next: { mode: AuthMode; target: CodeTarget | null }) => {
-    setStep(next)
+  const onStepChange = useCallback((next: { mode: AuthMode }) => {
+    setMode(next.mode)
   }, [])
 
-  const fullPageHref = step.mode === 'signup' ? '#/inscription' : '#/connexion'
+  const fullPageHref = mode === 'signup' ? '#/inscription' : '#/connexion'
 
   return (
     <div
@@ -46,14 +43,12 @@ export function AuthModal({ initialMode, onClose, onSuccess }: Props) {
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-sun">Boutique CI</p>
               <h2 id="auth-title" className="mt-1 font-display text-2xl font-bold leading-tight">
-                {step.target ? 'Saisissez le code' : step.mode === 'signup' ? 'Créer votre compte' : 'Bon retour'}
+                {mode === 'signup' ? 'Créer votre compte' : 'Bon retour'}
               </h2>
               <p className="mt-1 text-sm text-white/80">
-                {step.target
-                  ? `Code envoyé ${step.target.channel === 'sms' ? 'par SMS au' : 'par e-mail à'} ${step.target.value}.`
-                  : step.mode === 'signup'
-                    ? 'Sans mot de passe : un code unique vous est envoyé.'
-                    : 'Connectez-vous rapidement avec un code unique.'}
+                {mode === 'signup'
+                  ? 'Inscrivez-vous avec votre e-mail et un mot de passe.'
+                  : 'Connectez-vous pour commander et suivre vos livraisons.'}
               </p>
             </div>
             <button
