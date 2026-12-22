@@ -34,6 +34,7 @@ interface AuthState {
   loading: boolean
   requestCode: (input: RequestCodeInput) => Promise<CodeTarget>
   verifyCode: (target: CodeTarget, code: string) => Promise<Account>
+  signInWithPassword: (email: string, password: string) => Promise<Account>
   signOut: () => Promise<void>
 }
 
@@ -123,6 +124,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             : { email: target.value, token, type: 'email' },
         )
         if (error || !data.user) throw new Error('Code incorrect ou expiré.')
+        const account = toAccount(data.user)
+        setUser(account)
+        return account
+      },
+
+      async signInWithPassword(rawEmail, password) {
+        const email = rawEmail.trim().toLowerCase()
+        if (!EMAIL_RE.test(email)) throw new Error('Adresse e-mail invalide.')
+        if (!password) throw new Error('Indiquez votre mot de passe.')
+
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+        if (error || !data.user) {
+          const msg = (error?.message ?? '').toLowerCase()
+          if (msg.includes('invalid login credentials')) {
+            throw new Error('E-mail ou mot de passe incorrect.')
+          }
+          if (msg.includes('email not confirmed')) {
+            throw new Error('Ce compte n’est pas encore confirmé dans Supabase (activez « Auto Confirm User »).')
+          }
+          if (error?.status === 429 || msg.includes('rate')) {
+            throw new Error('Trop de tentatives. Patientez un instant avant de réessayer.')
+          }
+          throw new Error('Connexion impossible pour le moment. Réessayez.')
+        }
         const account = toAccount(data.user)
         setUser(account)
         return account
