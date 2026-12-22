@@ -37,6 +37,7 @@ export function buildWhatsAppUrl(params: {
 }
 
 export interface WhatsAppOrderInput {
+  reference?: string
   customerName: string
   customerPhone: string
   locality: string
@@ -44,13 +45,21 @@ export interface WhatsAppOrderInput {
   lines: { name: string; label: string; quantity: number; unitPrice: number }[]
   subtotal: number
   deliveryFee: number
+  paymentMethod?: 'cod' | 'wave'
+  paymentFee?: number
   total: number
 }
 
 /** Message de commande complet envoyé au vendeur (ne dépend d'aucune base de données). */
 export function buildOrderWhatsAppUrl(o: WhatsAppOrderInput) {
+  const paymentLabel =
+    o.paymentMethod === 'wave'
+      ? 'Wave (en ligne, en attente de vérification)'
+      : o.paymentMethod === 'cod'
+        ? 'Paiement à la livraison'
+        : undefined
   const message = [
-    'Bonjour, je souhaite passer commande :',
+    o.reference ? `Bonjour, je confirme ma commande ${o.reference} :` : 'Bonjour, je souhaite passer commande :',
     '',
     ...o.lines.map(
       (l) => `- ${l.quantity} x ${l.name} (${l.label}) : ${fcfa(l.unitPrice * l.quantity)}`,
@@ -58,7 +67,9 @@ export function buildOrderWhatsAppUrl(o: WhatsAppOrderInput) {
     '',
     `Sous-total : ${fcfa(o.subtotal)}`,
     `Livraison (${o.locality}) : ${fcfa(o.deliveryFee)}`,
+    ...(o.paymentFee && o.paymentFee > 0 ? [`Frais Wave (1 %) : ${fcfa(o.paymentFee)}`] : []),
     `Total : ${fcfa(o.total)}`,
+    ...(paymentLabel ? [`Paiement : ${paymentLabel}`] : []),
     '',
     `Nom : ${o.customerName}`,
     `Téléphone : ${o.customerPhone}`,

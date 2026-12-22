@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
-import { Boxes, ExternalLink, LogOut, Package, ShieldAlert, ShoppingBag, Truck } from 'lucide-react'
+import { Boxes, CreditCard, ExternalLink, LogOut, Package, ShieldAlert, ShoppingBag, Truck } from 'lucide-react'
 import { initialsOf, useAuth } from '../features/auth/AuthContext'
 import { AuthPage } from '../features/auth/AuthPage'
 import { useIsAdmin } from './useIsAdmin'
 import { ProductsPage } from './ProductsPage'
 import { StockPage } from './StockPage'
 import { LocalitiesPage } from './LocalitiesPage'
+import { OrdersPage } from './OrdersPage'
 
 const TABS = [
   { id: 'produits', label: 'Produits', Icon: Package },
   { id: 'stock', label: 'Stock', Icon: Boxes },
   { id: 'localites', label: 'Livraison', Icon: Truck },
+  { id: 'commandes', label: 'Paiements', Icon: CreditCard },
 ] as const
 
 export function AdminApp({ hash }: { hash: string }) {
@@ -158,6 +160,7 @@ export function AdminApp({ hash }: { hash: string }) {
         {tab === 'produits' && <ProductsPage />}
         {tab === 'stock' && <StockPage />}
         {tab === 'localites' && <LocalitiesPage />}
+        {tab === 'commandes' && <OrdersPage />}
       </main>
     </div>
   )

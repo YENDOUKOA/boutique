@@ -33,11 +33,17 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  useEffect(() => {
+  const loadCatalog = useCallback(() => {
+    setLoadState('loading')
     Promise.all([fetchCatalog(), fetchLocalities()])
       .then(([p, l]) => { setProducts(p); setLocalities(l); setLoadState('ok') })
-      .catch(() => setLoadState('error'))
+      .catch((err) => {
+        if (import.meta.env.DEV) console.error('Erreur chargement catalogue:', err)
+        setLoadState('error')
+      })
   }, [])
+
+  useEffect(() => { loadCatalog() }, [loadCatalog])
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
@@ -116,7 +122,13 @@ export default function App() {
     return (
       <>
         <AccountPage onOpenCart={() => setCartOpen(true)} />
-        {cartOpen && user && <CartDrawer localities={localities} onClose={() => setCartOpen(false)} />}
+        {cartOpen && user && (
+          <CartDrawer
+            localities={localities}
+            onClose={() => setCartOpen(false)}
+            onRequireAuth={() => { setCartOpen(false); setAuthMode('signin') }}
+          />
+        )}
         {toastEl}
       </>
     )
@@ -199,9 +211,18 @@ export default function App() {
 
         {loadState === 'loading' && <p className="text-muted">Chargement du catalogue…</p>}
         {loadState === 'error' && (
-          <p role="alert" className="rounded-2xl border border-alert/20 bg-alert/10 px-4 py-3 text-alert">
-            Le catalogue ne se charge pas. Vérifiez la connexion Internet et les clés Supabase dans <code>.env.local</code>.
-          </p>
+          <div role="alert" className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-alert/20 bg-alert/10 px-5 py-4 text-alert sm:flex-row sm:items-center">
+            <p className="text-sm font-medium">
+              Impossible de charger le catalogue pour le moment. Vérifiez votre connexion et réessayez dans quelques instants.
+            </p>
+            <button
+              type="button"
+              onClick={loadCatalog}
+              className="shrink-0 rounded-xl border border-alert/30 bg-white px-4 py-2 text-xs font-semibold text-alert transition hover:bg-alert/5"
+            >
+              Réessayer
+            </button>
+          </div>
         )}
         {loadState === 'ok' && visible.length === 0 && (
           <p className="rounded-2xl border border-dashed border-line bg-white/85 p-10 text-center text-muted">
@@ -241,7 +262,13 @@ export default function App() {
           onSuccess={(a) => { setAuthMode(null); showToast(a.firstName ? `Bienvenue ${a.firstName} !` : 'Connexion réussie.') }}
         />
       )}
-      {cartOpen && user && <CartDrawer localities={localities} onClose={() => setCartOpen(false)} />}
+      {cartOpen && user && (
+        <CartDrawer
+          localities={localities}
+          onClose={() => setCartOpen(false)}
+          onRequireAuth={() => { setCartOpen(false); setAuthMode('signin') }}
+        />
+      )}
       {toastEl}
     </div>
   )
