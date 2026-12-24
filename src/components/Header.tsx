@@ -34,11 +34,12 @@ export function Header({ cartCount, onOpenCart, onOpenAuth }: Props) {
   return (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-cream/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-        <a href="#/" className="inline-flex items-center gap-2 font-display text-xl font-bold tracking-tight text-leaf">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-leaf text-white shadow-xs">
-            <ShoppingBag className="h-4 w-4" />
-          </span>
-          Boutique CI
+        <a href="#/" className="inline-flex items-center gap-2 font-display text-xl font-bold tracking-tight text-leaf" aria-label="ZOE — Accueil">
+          <img
+            src="/zoe-logo.png"
+            alt="ZOE — Tout pour vous"
+            className="h-10 w-auto rounded-lg object-contain mix-blend-multiply"
+          />
         </a>
 
         <div className="flex items-center gap-2">
@@ -53,21 +54,19 @@ export function Header({ cartCount, onOpenCart, onOpenAuth }: Props) {
               <span className="hidden sm:inline">Mes commandes</span>
             </a>
           )}
-          {user && (
-            <button
-              type="button"
-              onClick={onOpenCart}
-              aria-label={`Panier, ${cartCount} article${cartCount > 1 ? 's' : ''}`}
-              className="relative rounded-full p-2.5 hover:bg-line/60"
-            >
-              <ShoppingBag className="h-5 w-5" />
-              {cartCount > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-sun px-1 text-xs font-bold text-ink">
-                  {cartCount}
-                </span>
-              )}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onOpenCart}
+            aria-label={`Panier, ${cartCount} article${cartCount > 1 ? 's' : ''}`}
+            className="relative rounded-full p-2.5 hover:bg-line/60"
+          >
+            <ShoppingBag className="h-5 w-5" />
+            {cartCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-sun px-1 text-xs font-bold text-ink">
+                {cartCount}
+              </span>
+            )}
+          </button>
 
           {user ? (
             <div className="relative" ref={menuRef}>

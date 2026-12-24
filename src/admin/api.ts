@@ -142,6 +142,15 @@ export async function setPublished(productId: string, is_published: boolean) {
   check(await supabase.from('products').update({ is_published }).eq('id', productId))
 }
 
+export async function deleteProduct(product: AdminProduct) {
+  const imagePaths = product.product_images.map((i) => i.storage_path).filter(Boolean)
+  // Supprime d'abord la ligne produit : si une contrainte (23503) bloque, aucune photo n'est perdue.
+  check(await supabase.from('products').delete().eq('id', product.id))
+  if (imagePaths.length > 0) {
+    await supabase.storage.from('product-images').remove(imagePaths)
+  }
+}
+
 export async function setStock(variantId: string, stock_quantity: number) {
   check(await supabase.from('product_variants').update({ stock_quantity }).eq('id', variantId))
 }

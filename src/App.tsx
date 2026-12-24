@@ -12,8 +12,6 @@ import { useAuth } from './features/auth/AuthContext'
 import { useCart, type CartLine } from './features/cart/CartContext'
 import { AdminApp } from './admin/AdminApp'
 
-type PendingAdd = Omit<CartLine, 'quantity'> | null
-
 export default function App() {
   const { user } = useAuth()
   const cart = useCart()
@@ -24,7 +22,7 @@ export default function App() {
   const [category, setCategory] = useState('')
   const [authMode, setAuthMode] = useState<AuthMode | null>(null)
   const [cartOpen, setCartOpen] = useState(false)
-  const [pending, setPending] = useState<PendingAdd>(null)
+  const [reopenCartAfterAuth, setReopenCartAfterAuth] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
   useEffect(() => {
@@ -63,16 +61,6 @@ export default function App() {
     window.setTimeout(() => setToast(null), 3000)
   }, [])
 
-  // Article choisi avant la connexion : ajouté au panier dès que le client est connecté.
-  useEffect(() => {
-    if (user && pending) {
-      cart.add(pending)
-      showToast(`${pending.name} ajouté au panier.`)
-      setPending(null)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, pending])
-
   function handleAdd(product: ProductWithVariants, variant: ProductVariant) {
     const line: Omit<CartLine, 'quantity'> = {
       variantId: variant.id,
@@ -82,11 +70,6 @@ export default function App() {
       unitPrice: Number(variant.price_override ?? product.base_price),
       stock: variant.stock_quantity,
       image: [...(product.product_images ?? [])].sort((a, b) => a.position - b.position)[0]?.storage_path,
-    }
-    if (!user) {
-      setPending(line)
-      setAuthMode('signup')
-      return
     }
     cart.add(line)
     showToast(`${product.name} ajouté au panier.`)
@@ -166,7 +149,7 @@ export default function App() {
             <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-white/80 sm:text-base">
               {user
                 ? 'Choisissez vos articles, puis commandez directement en quelques touches.'
-                : 'Parcourez le catalogue. Créez un compte gratuit pour remplir votre panier et commander facilement.'}
+                : 'Ajoutez vos articles librement au panier. Vous créerez votre compte (ou vous connecterez) uniquement au moment de commander.'}
             </p>
             {!user && (
               <div className="mt-5 flex flex-wrap gap-3">
@@ -251,10 +234,17 @@ export default function App() {
       </main>
 
       <footer className="bg-footer mt-12 border-t border-leaf/40 text-white/80">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="font-display text-lg font-bold text-white">Boutique CI</p>
-            <p className="text-xs text-white/65">Vêtements et accessoires livrés en Côte d’Ivoire.</p>
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <img
+              src="/zoe-logo.png"
+              alt="ZOE — Tout pour vous"
+              className="h-10 w-auto rounded-lg bg-[#faf5e8] px-2 py-1 object-contain"
+            />
+            <div>
+              <p className="font-display text-lg font-bold text-white">ZOE</p>
+              <p className="text-xs text-white/65">Tout pour vous · Livraison partout en Côte d’Ivoire.</p>
+            </div>
           </div>
           <a
             href={buildChatWhatsAppUrl()}
@@ -271,15 +261,26 @@ export default function App() {
       {authMode && (
         <AuthModal
           initialMode={authMode}
-          onClose={() => { setAuthMode(null); setPending(null) }}
-          onSuccess={(a) => { setAuthMode(null); showToast(a.firstName ? `Bienvenue ${a.firstName} !` : 'Connexion réussie.') }}
+          onClose={() => { setAuthMode(null); setReopenCartAfterAuth(false) }}
+          onSuccess={(a) => {
+            setAuthMode(null)
+            showToast(a.firstName ? `Bienvenue ${a.firstName} !` : 'Connexion réussie.')
+            if (reopenCartAfterAuth) {
+              setReopenCartAfterAuth(false)
+              setCartOpen(true)
+            }
+          }}
         />
       )}
-      {cartOpen && user && (
+      {cartOpen && (
         <CartDrawer
           localities={localities}
           onClose={() => setCartOpen(false)}
-          onRequireAuth={() => { setCartOpen(false); setAuthMode('signin') }}
+          onRequireAuth={() => {
+            setCartOpen(false)
+            setReopenCartAfterAuth(true)
+            setAuthMode('signup')
+          }}
         />
       )}
       {toastEl}

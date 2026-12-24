@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Boxes, CreditCard, ExternalLink, LogOut, Package, ShieldAlert, ShoppingBag, Truck } from 'lucide-react'
+import { Boxes, CreditCard, ExternalLink, LogOut, Package, ShieldAlert, Truck, Users } from 'lucide-react'
 import { initialsOf, useAuth } from '../features/auth/AuthContext'
 import { AuthPage } from '../features/auth/AuthPage'
 import { useIsAdmin } from './useIsAdmin'
@@ -7,12 +7,14 @@ import { ProductsPage } from './ProductsPage'
 import { StockPage } from './StockPage'
 import { LocalitiesPage } from './LocalitiesPage'
 import { OrdersPage } from './OrdersPage'
+import { CustomersPage } from './CustomersPage'
 
 const TABS = [
   { id: 'produits', label: 'Produits', Icon: Package },
   { id: 'stock', label: 'Stock', Icon: Boxes },
   { id: 'localites', label: 'Livraison', Icon: Truck },
   { id: 'commandes', label: 'Paiements', Icon: CreditCard },
+  { id: 'clients', label: 'Clients', Icon: Users },
 ] as const
 
 export function AdminApp({ hash }: { hash: string }) {
@@ -22,8 +24,8 @@ export function AdminApp({ hash }: { hash: string }) {
   const [, bump] = useState(0)
 
   useEffect(() => {
-    document.title = 'Administration · Boutique CI'
-    return () => { document.title = 'Boutique CI' }
+    document.title = 'Administration · ZOE'
+    return () => { document.title = 'ZOE — Tout pour vous' }
   }, [])
 
   if (authLoading || loading) {
@@ -92,10 +94,11 @@ export function AdminApp({ hash }: { hash: string }) {
         <div className="bg-admin-bar text-white">
           <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-3 px-4">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sun text-ink">
-                <ShoppingBag className="h-4 w-4" />
-              </span>
-              <p className="font-display text-lg font-bold tracking-tight">Boutique CI</p>
+              <img
+                src="/zoe-logo.png"
+                alt="ZOE — Tout pour vous"
+                className="h-9 w-auto rounded-lg bg-[#faf5e8] px-2 py-0.5 object-contain"
+              />
               <span className="rounded-full border border-sun/40 bg-sun/15 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-sun">
                 Admin
               </span>
@@ -132,7 +135,7 @@ export function AdminApp({ hash }: { hash: string }) {
         </div>
 
         <nav className="border-b border-line bg-white/95 backdrop-blur" aria-label="Sections">
-          <div className="mx-auto flex max-w-6xl gap-1 px-4">
+          <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4">
             {TABS.map(({ id, label, Icon }) => {
               const active = tab === id
               return (
@@ -161,6 +164,7 @@ export function AdminApp({ hash }: { hash: string }) {
         {tab === 'stock' && <StockPage />}
         {tab === 'localites' && <LocalitiesPage />}
         {tab === 'commandes' && <OrdersPage />}
+        {tab === 'clients' && <CustomersPage />}
       </main>
     </div>
   )

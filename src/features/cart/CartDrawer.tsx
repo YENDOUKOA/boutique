@@ -439,16 +439,18 @@ export function CartDrawer({ localities, onClose, onRequireAuth }: Props) {
                     ))}
                   </select>
                 </label>
-                {!user?.phone && (
+                {user && !user.phone && (
                   <label className="block text-sm">
                     <span className="mb-1 block font-medium">Votre numéro WhatsApp</span>
                     <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="07 01 02 03 04" autoComplete="tel" className="w-full rounded-xl border border-line bg-white px-3 py-2.5" />
                   </label>
                 )}
-                <label className="block text-sm">
-                  <span className="mb-1 block font-medium">Adresse précise</span>
-                  <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Quartier, rue, repère" autoComplete="street-address" className="w-full rounded-xl border border-line bg-white px-3 py-2.5" />
-                </label>
+                {user && (
+                  <label className="block text-sm">
+                    <span className="mb-1 block font-medium">Adresse précise</span>
+                    <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Quartier, rue, repère" autoComplete="street-address" className="w-full rounded-xl border border-line bg-white px-3 py-2.5" />
+                  </label>
+                )}
 
                 <dl className="space-y-1 text-sm">
                   <div className="flex justify-between"><dt className="text-muted">Sous-total</dt><dd>{fcfa(cart.subtotal)}</dd></div>
@@ -463,7 +465,7 @@ export function CartDrawer({ localities, onClose, onRequireAuth }: Props) {
                   onClick={proceedToPayment}
                   className="flex w-full items-center justify-center rounded-xl bg-leaf py-3 text-sm font-semibold text-white transition hover:bg-leaf/90"
                 >
-                  Commander
+                  {user ? 'Commander' : 'Créer un compte / Se connecter pour commander'}
                 </button>
                 {chatUrl && (
                   <a

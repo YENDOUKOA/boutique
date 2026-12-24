@@ -24,6 +24,7 @@ export function AuthForm({ initialMode, onSuccess, onModeChange, allowSignup = t
   const [lastName, setLastName] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
+  const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -52,7 +53,7 @@ export function AuthForm({ initialMode, onSuccess, onModeChange, allowSignup = t
     setBusy(true)
     try {
       if (mode === 'signup' && allowSignup) {
-        const res = await signUpWithPassword({ firstName, lastName, email, phone, password })
+        const res = await signUpWithPassword({ firstName, lastName, phone, email, password })
         if (res.needsConfirmation) {
           setNotice(
             'Compte créé ! Vérifiez votre boîte e-mail pour confirmer votre adresse, puis connectez-vous.',
@@ -63,7 +64,7 @@ export function AuthForm({ initialMode, onSuccess, onModeChange, allowSignup = t
         }
         onSuccess(res.account)
       } else {
-        onSuccess(await signInWithPassword(email, password))
+        onSuccess(await signInWithPassword(allowSignup ? identifier : email, password))
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Une erreur est survenue. Réessayez.')
@@ -129,9 +130,10 @@ export function AuthForm({ initialMode, onSuccess, onModeChange, allowSignup = t
 
             <label className="block text-sm">
               <span className="mb-1.5 block font-medium">
-                Téléphone WhatsApp <span className="font-normal text-muted">(recommandé)</span>
+                Téléphone WhatsApp <span className="text-alert">*</span>
               </span>
               <input
+                required
                 type="tel"
                 inputMode="tel"
                 value={phone}
@@ -141,23 +143,56 @@ export function AuthForm({ initialMode, onSuccess, onModeChange, allowSignup = t
                 className={field}
               />
             </label>
+
+            <label className="block text-sm">
+              <span className="mb-1.5 block font-medium">
+                Adresse e-mail <span className="font-normal text-muted">(facultatif)</span>
+              </span>
+              <input
+                type="email"
+                inputMode="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="vous@exemple.com"
+                autoComplete="email"
+                className={field}
+              />
+            </label>
           </>
         )}
 
-        <label className="block text-sm">
-          <span className="mb-1.5 block font-medium">Adresse e-mail</span>
-          <input
-            ref={mode === 'signin' || !allowSignup ? firstField : undefined}
-            required
-            type="email"
-            inputMode="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder={allowSignup ? 'vous@exemple.com' : 'admin@exemple.com'}
-            autoComplete="email"
-            className={field}
-          />
-        </label>
+        {mode === 'signin' && allowSignup && (
+          <label className="block text-sm">
+            <span className="mb-1.5 block font-medium">Téléphone ou adresse e-mail</span>
+            <input
+              ref={firstField}
+              required
+              type="text"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              placeholder="07 01 02 03 04 ou vous@exemple.com"
+              autoComplete="username"
+              className={field}
+            />
+          </label>
+        )}
+
+        {!allowSignup && (
+          <label className="block text-sm">
+            <span className="mb-1.5 block font-medium">Adresse e-mail</span>
+            <input
+              ref={firstField}
+              required
+              type="email"
+              inputMode="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="admin@exemple.com"
+              autoComplete="email"
+              className={field}
+            />
+          </label>
+        )}
 
         <label className="block text-sm">
           <span className="mb-1.5 block font-medium">Mot de passe</span>

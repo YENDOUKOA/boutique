@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Pencil, Plus } from 'lucide-react'
-import { listCategories, listProducts, setPublished, type AdminProduct, type Category } from './api'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { deleteProduct, listCategories, listProducts, setPublished, type AdminProduct, type Category } from './api'
 import { ProductEditor } from './ProductEditor'
 import { fcfa } from '../lib/format'
 import { getPublicImageUrl } from '../lib/shop'
@@ -15,6 +15,7 @@ export function ProductsPage() {
   const [error, setError] = useState<string | null>(null)
   const [q, setQ] = useState('')
   const [editing, setEditing] = useState<AdminProduct | 'new' | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -39,6 +40,20 @@ export function ProductsPage() {
   async function toggle(p: AdminProduct) {
     try { await setPublished(p.id, !p.is_published); await load() }
     catch (e) { setError(e instanceof Error ? e.message : 'Erreur.') }
+  }
+
+  async function remove(p: AdminProduct) {
+    if (!window.confirm(`Supprimer définitivement « ${p.name} » ?\nCette action est irréversible.`)) return
+    setDeletingId(p.id)
+    setError(null)
+    try {
+      await deleteProduct(p)
+      await load()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Suppression impossible.')
+    } finally {
+      setDeletingId(null)
+    }
   }
 
   return (
@@ -104,8 +119,18 @@ export function ProductsPage() {
               >
                 {p.is_published ? 'Publié' : 'Masqué'}
               </button>
-              <button type="button" onClick={() => setEditing(p)} aria-label={`Modifier ${p.name}`} className="rounded-full p-2 hover:bg-line/60">
+              <button type="button" onClick={() => setEditing(p)} aria-label={`Modifier ${p.name}`} title="Modifier" className="rounded-full p-2 hover:bg-line/60">
                 <Pencil className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                disabled={deletingId === p.id}
+                onClick={() => remove(p)}
+                aria-label={`Supprimer ${p.name}`}
+                title="Supprimer"
+                className="rounded-full p-2 text-alert transition hover:bg-alert/10 disabled:opacity-40"
+              >
+                <Trash2 className="h-4 w-4" />
               </button>
             </li>
           )

@@ -41,8 +41,8 @@ export function AccountPage({ onOpenCart }: Props) {
   const [ordersLoading, setOrdersLoading] = useState(false)
 
   useEffect(() => {
-    document.title = 'Mon compte · Boutique CI'
-    return () => { document.title = 'Boutique CI' }
+    document.title = 'Mon compte · ZOE'
+    return () => { document.title = 'ZOE — Tout pour vous' }
   }, [])
 
   const loadOrders = useCallback(() => {
@@ -87,11 +87,12 @@ export function AccountPage({ onOpenCart }: Props) {
     <div className="bg-client min-h-screen">
       <header className="sticky top-0 z-30 border-b border-line/80 bg-cream/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4">
-          <a href="#/" className="inline-flex items-center gap-2 font-display text-lg font-bold text-leaf">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-leaf text-white">
-              <ShoppingBag className="h-4 w-4" />
-            </span>
-            Boutique CI
+          <a href="#/" className="inline-flex items-center gap-2 font-display text-lg font-bold text-leaf" aria-label="ZOE — Accueil">
+            <img
+              src="/zoe-logo.png"
+              alt="ZOE — Tout pour vous"
+              className="h-9 w-auto rounded-lg object-contain mix-blend-multiply"
+            />
           </a>
           <a href="#/" className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3.5 py-2 text-sm font-medium transition hover:border-leaf">
             <ArrowLeft className="h-4 w-4" /> Boutique
@@ -255,7 +256,7 @@ export function AccountPage({ onOpenCart }: Props) {
           {/* Coordonnées */}
           <section className="rounded-2xl border border-line/80 bg-white/95 p-6 shadow-xs">
             <h2 className="font-display text-lg font-bold">Mes coordonnées</h2>
-            <p className="mt-1 text-sm text-muted">Informations liées à votre compte Boutique CI.</p>
+            <p className="mt-1 text-sm text-muted">Informations liées à votre compte ZOE.</p>
             <dl className="mt-4 space-y-3 text-sm">
               {user.phone && (
                 <div className="flex items-center gap-3 rounded-xl bg-leaf-soft/50 px-3.5 py-2.5">

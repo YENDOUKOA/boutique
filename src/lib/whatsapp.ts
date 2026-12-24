@@ -16,7 +16,7 @@ function buildUrl(message: string): string {
 }
 
 export function buildChatWhatsAppUrl(
-  message = 'Bonjour, j’ai une question concernant vos articles sur Boutique CI.',
+  message = 'Bonjour, j’ai une question concernant vos articles sur ZOE.',
 ): string {
   return buildUrl(message)
 }

@@ -10,7 +10,7 @@ interface Props {
 }
 
 const CLIENT_POINTS = [
-  { Icon: KeyRound, title: 'Accès immédiat', text: 'Inscrivez-vous avec votre e-mail et votre mot de passe.' },
+  { Icon: KeyRound, title: 'Accès immédiat', text: 'Inscrivez-vous avec votre numéro de téléphone (e-mail facultatif).' },
   { Icon: Truck, title: 'Livraison en Côte d’Ivoire', text: 'Abidjan et villes de l’intérieur, tarif affiché avant commande.' },
   { Icon: MessageCircle, title: 'Suivi direct WhatsApp', text: 'Confirmez et suivez votre commande en un message.' },
 ]
@@ -27,11 +27,11 @@ export function AuthPage({ initialMode, variant = 'client', onSuccess }: Props) 
 
   useEffect(() => {
     document.title = isAdmin
-      ? 'Connexion administration · Boutique CI'
+      ? 'Connexion administration · ZOE'
       : mode === 'signup'
-        ? 'Inscription · Boutique CI'
-        : 'Connexion · Boutique CI'
-    return () => { document.title = 'Boutique CI' }
+        ? 'Inscription · ZOE'
+        : 'Connexion · ZOE'
+    return () => { document.title = 'ZOE — Tout pour vous' }
   }, [isAdmin, mode])
 
   const onStepChange = useCallback((next: { mode: AuthMode }) => {
@@ -52,11 +52,12 @@ export function AuthPage({ initialMode, variant = 'client', onSuccess }: Props) 
         {/* Panneau de marque vert forêt & motif géométrique */}
         <aside className="bg-auth-panel relative flex flex-col justify-between p-6 text-white sm:p-8 lg:w-[46%] lg:p-10">
           <div className="flex items-center justify-between">
-            <a href="#/" className="inline-flex items-center gap-2.5 font-display text-xl font-bold tracking-tight text-white">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sun text-ink shadow-sm">
-                <ShoppingBag className="h-5 w-5" />
-              </span>
-              Boutique CI
+            <a href="#/" className="inline-flex items-center gap-2.5 font-display text-xl font-bold tracking-tight text-white" aria-label="ZOE — Accueil">
+              <img
+                src="/zoe-logo.png"
+                alt="ZOE — Tout pour vous"
+                className="h-11 w-auto rounded-xl bg-[#faf5e8] px-2 py-1 object-contain shadow-sm"
+              />
             </a>
             {isAdmin && (
               <span className="rounded-full border border-sun/40 bg-sun/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-sun">
@@ -67,7 +68,7 @@ export function AuthPage({ initialMode, variant = 'client', onSuccess }: Props) 
 
           <div className="my-8 lg:my-0">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sun">
-              {isAdmin ? 'Espace de gestion' : 'Boutique en ligne · CI'}
+              {isAdmin ? 'Espace de gestion' : 'ZOE · Tout pour vous'}
             </p>
             <h1 className="mt-2 font-display text-3xl font-bold leading-tight sm:text-4xl">
               {isAdmin
@@ -124,8 +125,8 @@ export function AuthPage({ initialMode, variant = 'client', onSuccess }: Props) 
                   {isAdmin
                     ? 'Saisissez votre e-mail et votre mot de passe administrateur.'
                     : mode === 'signup'
-                      ? 'Créez votre compte avec votre adresse e-mail et un mot de passe.'
-                      : 'Connectez-vous avec votre adresse e-mail et votre mot de passe.'}
+                      ? 'Créez votre compte avec votre numéro de téléphone (e-mail facultatif).'
+                      : 'Connectez-vous avec votre numéro de téléphone ou votre e-mail.'}
                 </p>
               </div>
 

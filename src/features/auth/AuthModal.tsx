@@ -41,14 +41,14 @@ export function AuthModal({ initialMode, onClose, onSuccess }: Props) {
         <div className="bg-account-hero px-6 pb-5 pt-5 text-white">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-sun">Boutique CI</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-sun">ZOE · Tout pour vous</p>
               <h2 id="auth-title" className="mt-1 font-display text-2xl font-bold leading-tight">
                 {mode === 'signup' ? 'Créer votre compte' : 'Bon retour'}
               </h2>
               <p className="mt-1 text-sm text-white/80">
                 {mode === 'signup'
-                  ? 'Inscrivez-vous avec votre e-mail et un mot de passe.'
-                  : 'Connectez-vous pour commander et suivre vos livraisons.'}
+                  ? 'Renseignez votre numéro de téléphone et un mot de passe (e-mail facultatif).'
+                  : 'Connectez-vous avec votre numéro de téléphone ou votre e-mail.'}
               </p>
             </div>
             <button
