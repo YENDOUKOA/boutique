@@ -57,6 +57,16 @@ export async function fetchLocalities() {
   return (data ?? []) as Locality[]
 }
 
+export async function fetchCategories(): Promise<{ id: string; name: string }[]> {
+  const { data, error } = await supabase
+    .from('categories')
+    .select('id, name')
+    .order('name')
+
+  if (error) return []
+  return (data ?? []) as { id: string; name: string }[]
+}
+
 export async function addToCart(userId: string, variantId: string, quantity = 1) {
   const { data: existingCart, error: cartErr } = await supabase
     .from('carts')

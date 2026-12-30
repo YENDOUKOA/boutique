@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
-import { fcfa } from '../lib/format'
+import { BookmarkPlus, MessageCircle, ShoppingBag } from 'lucide-react'
+import { getCategoryMeta } from '../lib/categories'
+import { buildProductWhatsAppUrl } from '../lib/whatsapp'
 import { getPublicImageUrl, type ProductVariant, type ProductWithVariants } from '../lib/shop'
 
 const labelOf = (v: ProductVariant) => [v.size_label, v.color_label].filter(Boolean).join(' / ') || 'Standard'
@@ -10,58 +12,88 @@ interface Props {
 }
 
 export function ProductCard({ product, onAdd }: Props) {
-  // Évite d'afficher des boutons en double si deux variantes ont le même libellé et prix.
+  // Évite d'afficher des boutons en double si deux variantes ont le même libellé.
   const variants = useMemo(() => {
     const byKey = new Map<string, ProductVariant>()
     for (const v of product.product_variants) {
-      const price = Number(v.price_override ?? product.base_price)
-      const key = `${labelOf(v).trim().toLowerCase()}|${price}`
+      const key = labelOf(v).trim().toLowerCase()
       const existing = byKey.get(key)
       if (!existing || v.stock_quantity > existing.stock_quantity) {
         byKey.set(key, v)
       }
     }
     return [...byKey.values()]
-  }, [product.product_variants, product.base_price])
+  }, [product.product_variants])
 
   const firstAvailable = variants.find((v) => v.stock_quantity > 0)
   const [variantId, setVariantId] = useState(firstAvailable?.id ?? variants[0]?.id)
   const variant = variants.find((v) => v.id === variantId) ?? firstAvailable ?? variants[0]
-  const price = variant?.price_override ?? product.base_price
   const img = [...(product.product_images ?? [])].sort((a, b) => a.position - b.position)[0]
-  const soldOut = !firstAvailable
-  const stock = variant?.stock_quantity ?? 0
+  const categoryName = product.categories?.name
+  const CategoryIcon = categoryName ? getCategoryMeta(categoryName).Icon : ShoppingBag
+  const variantLabel = variant ? labelOf(variant) : 'Standard'
+  const showVariantChips = variants.length > 1 || (variants.length === 1 && variantLabel !== 'Standard')
+  const whatsappUrl = buildProductWhatsAppUrl({
+    name: product.name,
+    category: categoryName,
+    variantLabel: showVariantChips ? variantLabel : null,
+  })
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-2xl border border-line/90 bg-white/95 shadow-xs transition hover:-translate-y-0.5 hover:border-leaf/35 hover:shadow-md">
-      <div className="aspect-[4/5] bg-leaf-soft">
-        {img && (
-          <img src={getPublicImageUrl(img.storage_path)} alt={product.name} loading="lazy" className="h-full w-full object-cover" />
+    <article className="group flex flex-col overflow-hidden rounded-2xl border border-line/90 bg-white shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-leaf/40 hover:shadow-md">
+      <div className="relative aspect-[4/5] overflow-hidden bg-leaf-soft">
+        {img ? (
+          <img
+            src={getPublicImageUrl(img.storage_path)}
+            alt={product.name}
+            loading="lazy"
+            className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-leaf/35">
+            <CategoryIcon className="h-12 w-12" />
+          </div>
+        )}
+
+        {categoryName && (
+          <span className="absolute left-2.5 top-2.5 max-w-[85%] truncate rounded-full border border-white/60 bg-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-leaf shadow-xs backdrop-blur-sm">
+            {categoryName}
+          </span>
         )}
       </div>
 
-      <div className="flex flex-1 flex-col p-3 sm:p-4">
-        <h3 className="font-display text-base font-semibold leading-tight sm:text-lg">{product.name}</h3>
-        <p className="mt-1 font-semibold text-leaf">{fcfa(Number(price))}</p>
-        {product.description && <p className="mt-1 line-clamp-2 text-sm text-muted">{product.description}</p>}
+      <div className="flex flex-1 flex-col p-3.5 sm:p-4">
+        <h3 className="font-display text-base font-bold leading-snug text-ink sm:text-lg">
+          {product.name}
+        </h3>
 
-        {variants.length > 0 && (
+        {product.description ? (
+          <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-muted sm:text-sm">
+            {product.description}
+          </p>
+        ) : (
+          <p className="mt-1.5 text-xs italic text-muted/75 sm:text-sm">
+            Contactez-nous sur WhatsApp pour plus de détails.
+          </p>
+        )}
+
+        {showVariantChips && (
           <fieldset className="mt-3">
             <legend className="sr-only">Choisir une variante</legend>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               {variants.map((v) => {
-                const out = v.stock_quantity <= 0
                 const selected = v.id === variant?.id
                 return (
                   <button
                     key={v.id}
                     type="button"
-                    disabled={out}
                     aria-pressed={selected}
                     onClick={() => setVariantId(v.id)}
-                    className={`rounded-full border px-2.5 py-1 text-xs sm:text-sm ${
-                      selected ? 'border-leaf bg-leaf text-white' : 'border-line bg-white hover:border-leaf'
-                    } ${out ? 'cursor-not-allowed text-muted/50 line-through hover:border-line' : ''}`}
+                    className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                      selected
+                        ? 'border-leaf bg-leaf text-white shadow-xs'
+                        : 'border-line bg-cream text-ink hover:border-leaf'
+                    }`}
                   >
                     {labelOf(v)}
                   </button>
@@ -71,36 +103,28 @@ export function ProductCard({ product, onAdd }: Props) {
           </fieldset>
         )}
 
-        <div className="mt-auto pt-4">
-          {variant && (
-            <p
-              className={`mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                stock <= 0
-                  ? 'bg-alert/10 text-alert'
-                  : stock <= 3
-                    ? 'bg-alert/10 text-alert'
-                    : 'bg-leaf-soft text-leaf'
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${stock <= 3 ? 'bg-alert' : 'bg-leaf'}`}
-                aria-hidden="true"
-              />
-              {stock <= 0
-                ? 'Rupture de stock'
-                : stock <= 3
-                  ? `Plus que ${stock} en stock`
-                  : `${stock} en stock`}
-            </p>
-          )}
-          <button
-            type="button"
-            disabled={soldOut || !variant || stock <= 0}
-            onClick={() => variant && onAdd(product, variant)}
-            className="w-full rounded-lg bg-leaf py-2.5 text-sm font-semibold text-white hover:bg-leaf/90 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
+        <div className="mt-auto flex items-center gap-2 pt-4">
+          <a
+            href={whatsappUrl || '#'}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-leaf px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-leaf-deep sm:gap-2 sm:text-sm"
           >
-            {soldOut ? 'Épuisé' : 'Ajouter au panier'}
-          </button>
+            <MessageCircle className="h-4 w-4 shrink-0" />
+            <span>WhatsApp</span>
+          </a>
+
+          {variant && (
+            <button
+              type="button"
+              onClick={() => onAdd(product, variant)}
+              title="Ajouter à ma sélection pour envoyer plusieurs articles sur WhatsApp"
+              aria-label={`Ajouter ${product.name} à ma sélection`}
+              className="inline-flex shrink-0 items-center justify-center rounded-xl border border-line bg-cream p-2.5 text-leaf transition hover:border-leaf hover:bg-leaf-soft"
+            >
+              <BookmarkPlus className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
     </article>

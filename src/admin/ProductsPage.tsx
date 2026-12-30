@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { deleteProduct, listCategories, listProducts, setPublished, type AdminProduct, type Category } from './api'
 import { ProductEditor } from './ProductEditor'
-import { fcfa } from '../lib/format'
 import { getPublicImageUrl } from '../lib/shop'
 import { btnPrimary, errorBox, input, panel } from './ui'
 
@@ -14,6 +13,7 @@ export function ProductsPage() {
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading')
   const [error, setError] = useState<string | null>(null)
   const [q, setQ] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('')
   const [editing, setEditing] = useState<AdminProduct | 'new' | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
@@ -27,9 +27,18 @@ export function ProductsPage() {
   }, [])
   useEffect(() => { load() }, [load])
 
+  const categoryNameById = useMemo(
+    () => new Map(categories.map((c) => [c.id, c.name])),
+    [categories],
+  )
+
   const shown = useMemo(
-    () => products.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase())),
-    [products, q],
+    () => products.filter((p) => {
+      if (categoryFilter === '__none__' && p.category_id) return false
+      if (categoryFilter && categoryFilter !== '__none__' && p.category_id !== categoryFilter) return false
+      return p.name.toLowerCase().includes(q.trim().toLowerCase())
+    }),
+    [products, q, categoryFilter],
   )
   const publishedCount = useMemo(() => products.filter((p) => p.is_published).length, [products])
   const lowCount = useMemo(
@@ -60,8 +69,20 @@ export function ProductsPage() {
     <div>
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="font-display text-2xl font-bold">Produits</h1>
-        <div className="flex gap-3">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher…" aria-label="Rechercher un produit" className={`${input} sm:w-64`} />
+        <div className="flex flex-wrap gap-2.5 sm:flex-nowrap">
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            aria-label="Filtrer par catégorie"
+            className={`${input} sm:w-48`}
+          >
+            <option value="">Toutes catégories</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+            <option value="__none__">Sans catégorie</option>
+          </select>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher…" aria-label="Rechercher un produit" className={`${input} sm:w-56`} />
           <button type="button" onClick={() => setEditing('new')} className={`${btnPrimary} flex items-center gap-1.5 whitespace-nowrap`}>
             <Plus className="h-4 w-4" /> Nouveau produit
           </button>
@@ -104,9 +125,16 @@ export function ProductsPage() {
                 {cover && <img src={getPublicImageUrl(cover.storage_path)} alt="" className="h-full w-full object-cover" />}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{p.name}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="truncate font-medium">{p.name}</p>
+                  {p.category_id && categoryNameById.get(p.category_id) && (
+                    <span className="rounded-full bg-cream px-2 py-0.5 text-[11px] font-medium text-muted border border-line">
+                      {categoryNameById.get(p.category_id)}
+                    </span>
+                  )}
+                </div>
                 <p className="text-sm text-muted">
-                  {fcfa(p.base_price)} · {p.product_variants.length} variante{p.product_variants.length > 1 ? 's' : ''} · stock {stock}
+                  {p.product_variants.length} variante{p.product_variants.length > 1 ? 's' : ''} · stock {stock}
                   {low && <span className="ml-2 font-medium text-alert">à réapprovisionner</span>}
                 </p>
               </div>

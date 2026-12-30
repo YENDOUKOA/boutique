@@ -97,7 +97,7 @@ export function AuthPage({ initialMode, variant = 'client', onSuccess }: Props) 
           </div>
 
           <div className="hidden border-t border-white/15 pt-5 text-xs text-white/70 lg:block">
-            {isAdmin ? 'Accès protégé par vérification serveur (Supabase RLS).' : 'Paiement à la livraison ou par Wave Business.'}
+            {isAdmin ? 'Accès protégé par vérification serveur (Supabase RLS).' : 'Catalogue en ligne · Contact et commande directe sur WhatsApp.'}
           </div>
         </aside>
 

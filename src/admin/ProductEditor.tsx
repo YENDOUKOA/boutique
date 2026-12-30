@@ -4,6 +4,7 @@ import {
   createCategory, deleteImage, makeCover, saveProduct, uploadImage,
   type AdminImage, type AdminProduct, type Category, type DraftVariant,
 } from './api'
+import { DEFAULT_CATEGORIES, normalizeCategoryKey } from '../lib/categories'
 import { getPublicImageUrl } from '../lib/shop'
 import { btnGhost, btnPrimary, errorBox, input } from './ui'
 
@@ -59,8 +60,9 @@ export function ProductEditor({ product, categories, onCategoryCreated, onClose,
   async function submit(e: FormEvent) {
     e.preventDefault()
     setError(null); setNotice(null)
-    const base = Number(price.replace(/\s/g, ''))
-    if (!Number.isInteger(base) || base < 0 || price.trim() === '') { setError('Prix : entrez un nombre entier en FCFA (ex. 12000).'); return }
+    const rawPrice = price.replace(/\s/g, '')
+    const base = rawPrice === '' ? 0 : Number(rawPrice)
+    if (!Number.isInteger(base) || base < 0) { setError('Prix : entrez un nombre entier positif ou laissez vide.'); return }
     setBusy(true)
     try {
       const id = await saveProduct({
@@ -115,14 +117,20 @@ export function ProductEditor({ product, categories, onCategoryCreated, onClose,
     finally { setBusy(false) }
   }
 
-  async function addCategory() {
-    if (!newCategory.trim()) return
+  async function addCategory(nameOverride?: string) {
+    const target = (nameOverride ?? newCategory).trim()
+    if (!target) return
     setError(null)
     try {
-      const c = await createCategory(newCategory.trim())
-      onCategoryCreated(c); setCategoryId(c.id); setNewCategory('')
+      const c = await createCategory(target)
+      onCategoryCreated(c); setCategoryId(c.id)
+      if (!nameOverride) setNewCategory('')
     } catch (err) { setError(err instanceof Error ? err.message : 'Catégorie non créée.') }
   }
+
+  const missingDefaults = DEFAULT_CATEGORIES.filter(
+    (def) => !categories.some((c) => normalizeCategoryKey(c.name) === normalizeCategoryKey(def.name)),
+  )
 
   return (
     <div className="anim-fade-in fixed inset-0 z-40 bg-leaf-deep/55 backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -140,8 +148,8 @@ export function ProductEditor({ product, categories, onCategoryCreated, onClose,
               <label className="block text-sm"><span className="mb-1 block font-medium">Description</span>
                 <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className={input} /></label>
               <div className="grid grid-cols-2 gap-3">
-                <label className="block text-sm"><span className="mb-1 block font-medium">Prix (FCFA)</span>
-                  <input required inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="12000" className={input} /></label>
+                <label className="block text-sm"><span className="mb-1 block font-medium">Prix interne (facultatif)</span>
+                  <input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Non affiché" className={input} /></label>
                 <label className="block text-sm"><span className="mb-1 block font-medium">Catégorie</span>
                   <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={input}>
                     <option value="">Aucune</option>
@@ -150,8 +158,23 @@ export function ProductEditor({ product, categories, onCategoryCreated, onClose,
               </div>
               <div className="flex gap-2">
                 <input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="Nouvelle catégorie…" aria-label="Nouvelle catégorie" className={input} />
-                <button type="button" onClick={addCategory} disabled={!newCategory.trim()} className={btnGhost}>Ajouter</button>
+                <button type="button" onClick={() => addCategory()} disabled={!newCategory.trim()} className={btnGhost}>Ajouter</button>
               </div>
+              {missingDefaults.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="text-muted">Ajout rapide :</span>
+                  {missingDefaults.map((def) => (
+                    <button
+                      key={def.slug}
+                      type="button"
+                      onClick={() => addCategory(def.name)}
+                      className="rounded-full border border-line bg-cream px-2.5 py-1 font-medium text-ink transition hover:border-leaf hover:text-leaf"
+                    >
+                      + {def.name}
+                    </button>
+                  ))}
+                </div>
+              )}
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} className="h-4 w-4 accent-leaf" />
                 <span>Visible dans la boutique</span>

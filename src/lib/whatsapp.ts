@@ -21,6 +21,41 @@ export function buildChatWhatsAppUrl(
   return buildUrl(message)
 }
 
+/** Message pré-rempli pour demander le prix et la disponibilité d'un produit (sans prix affiché). */
+export function buildProductWhatsAppUrl(params: {
+  name: string
+  category?: string | null
+  variantLabel?: string | null
+}): string {
+  const lines = [
+    'Bonjour, je suis intéressé(e) par cet article sur ZOE :',
+    `• Article : ${params.name}`,
+  ]
+  if (params.category) lines.push(`• Catégorie : ${params.category}`)
+  if (params.variantLabel && params.variantLabel !== 'Standard') {
+    lines.push(`• Variante : ${params.variantLabel}`)
+  }
+  lines.push('', 'Pouvez-vous me donner le prix et la disponibilité ?')
+  return buildUrl(lines.join('\n'))
+}
+
+/** Message pré-rempli pour envoyer toute une sélection d'articles sur WhatsApp. */
+export function buildSelectionWhatsAppUrl(
+  items: { name: string; label: string; quantity: number }[],
+): string {
+  const lines = [
+    'Bonjour, je suis intéressé(e) par ces articles sur ZOE :',
+    '',
+    ...items.map((item) => {
+      const variant = item.label && item.label !== 'Standard' ? ` (${item.label})` : ''
+      return `• ${item.quantity} × ${item.name}${variant}`
+    }),
+    '',
+    'Pouvez-vous me communiquer les prix et la disponibilité ?',
+  ]
+  return buildUrl(lines.join('\n'))
+}
+
 export function buildWhatsAppUrl(params: {
   orderId: string
   locality: string

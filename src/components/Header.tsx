@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { LogOut, Package, Shield, ShoppingBag, User } from 'lucide-react'
+import { Bookmark, LogOut, MessageCircle, Shield, User } from 'lucide-react'
 import { initialsOf, useAuth } from '../features/auth/AuthContext'
 import type { AuthMode } from '../features/auth/AuthModal'
 import { useIsAdmin } from '../admin/useIsAdmin'
+import { buildChatWhatsAppUrl } from '../lib/whatsapp'
 
 interface Props {
   cartCount: number
@@ -10,12 +11,13 @@ interface Props {
   onOpenAuth: (mode: AuthMode) => void
 }
 
-/** Une fois connecté, le bouton de connexion disparaît : il est remplacé par les initiales du client. */
+/** En-tête épuré : catalogue + accès WhatsApp direct + ma sélection. */
 export function Header({ cartCount, onOpenCart, onOpenAuth }: Props) {
   const { user, signOut } = useAuth()
   const { isAdmin } = useIsAdmin()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
+  const chatUrl = buildChatWhatsAppUrl()
 
   useEffect(() => {
     if (!menuOpen) return
@@ -34,7 +36,11 @@ export function Header({ cartCount, onOpenCart, onOpenAuth }: Props) {
   return (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-cream/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-        <a href="#/" className="inline-flex items-center gap-2 font-display text-xl font-bold tracking-tight text-leaf" aria-label="ZOE — Accueil">
+        <a
+          href="#/"
+          className="inline-flex items-center gap-2 font-display text-xl font-bold tracking-tight text-leaf"
+          aria-label="ZOE — Accueil"
+        >
           <img
             src="/zoe-logo.png"
             alt="ZOE — Tout pour vous"
@@ -43,26 +49,29 @@ export function Header({ cartCount, onOpenCart, onOpenAuth }: Props) {
         </a>
 
         <div className="flex items-center gap-2">
-          {user && (
+          {chatUrl && (
             <a
-              href="#/commandes"
-              aria-label="Mes commandes"
-              title="Mes commandes"
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/90 px-3 py-2 text-xs font-semibold text-ink transition hover:border-leaf hover:text-leaf sm:text-sm"
+              href={chatUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-leaf px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-leaf-deep sm:text-sm"
             >
-              <Package className="h-4 w-4 text-leaf" />
-              <span className="hidden sm:inline">Mes commandes</span>
+              <MessageCircle className="h-4 w-4 text-sun" />
+              <span className="hidden sm:inline">WhatsApp</span>
             </a>
           )}
+
           <button
             type="button"
             onClick={onOpenCart}
-            aria-label={`Panier, ${cartCount} article${cartCount > 1 ? 's' : ''}`}
-            className="relative rounded-full p-2.5 hover:bg-line/60"
+            aria-label={`Ma sélection, ${cartCount} article${cartCount > 1 ? 's' : ''}`}
+            title="Ma sélection"
+            className="relative inline-flex items-center gap-1.5 rounded-full border border-line bg-white/90 px-3 py-2 text-xs font-semibold text-ink transition hover:border-leaf hover:text-leaf sm:text-sm"
           >
-            <ShoppingBag className="h-5 w-5" />
+            <Bookmark className="h-4 w-4 text-leaf" />
+            <span className="hidden sm:inline">Ma sélection</span>
             {cartCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-sun px-1 text-xs font-bold text-ink">
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-sun px-1 text-xs font-bold text-ink">
                 {cartCount}
               </span>
             )}
@@ -90,9 +99,6 @@ export function Header({ cartCount, onOpenCart, onOpenAuth }: Props) {
                         : user.email}
                     </p>
                   </div>
-                  <a href="#/commandes" role="menuitem" onClick={() => setMenuOpen(false)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-line/60">
-                    <Package className="h-4 w-4 text-muted" /> Mes commandes
-                  </a>
                   <a href="#/compte" role="menuitem" onClick={() => setMenuOpen(false)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-line/60">
                     <User className="h-4 w-4 text-muted" /> Mon compte
                   </a>
@@ -113,14 +119,13 @@ export function Header({ cartCount, onOpenCart, onOpenAuth }: Props) {
               )}
             </div>
           ) : (
-            <>
-              <button type="button" onClick={() => onOpenAuth('signin')} className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-line/60">
-                Connexion
-              </button>
-              <button type="button" onClick={() => onOpenAuth('signup')} className="rounded-lg bg-leaf px-4 py-2 text-sm font-semibold text-white hover:bg-leaf/90">
-                Inscription
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => onOpenAuth('signin')}
+              className="hidden rounded-lg px-3 py-2 text-sm font-medium text-muted transition hover:bg-line/60 hover:text-ink sm:inline-flex"
+            >
+              Admin
+            </button>
           )}
         </div>
       </div>

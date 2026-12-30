@@ -85,16 +85,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
       add: (line, qty = 1) =>
         update((cur) => {
           const existing = cur.find((l) => l.variantId === line.variantId)
-          if (!existing) return [...cur, { ...line, quantity: Math.min(qty, line.stock) }]
+          if (!existing) return [...cur, { ...line, quantity: Math.max(1, qty) }]
           return cur.map((l) =>
             l.variantId === line.variantId
-              ? { ...l, ...line, quantity: Math.min(l.quantity + qty, l.stock) }
+              ? { ...l, ...line, quantity: l.quantity + qty }
               : l,
           )
         }),
       setQuantity: (variantId, qty) =>
         update((cur) =>
-          cur.map((l) => (l.variantId === variantId ? { ...l, quantity: Math.max(1, Math.min(qty, l.stock)) } : l)),
+          cur.map((l) => (l.variantId === variantId ? { ...l, quantity: Math.max(1, qty) } : l)),
         ),
       remove: (variantId) => update((cur) => cur.filter((l) => l.variantId !== variantId)),
       clear: () => update(() => []),
